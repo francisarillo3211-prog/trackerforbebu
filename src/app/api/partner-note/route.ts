@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import * as webpush from "web-push";
 import { hashPassword, verifyPassword } from "@/lib/auth";
 import { uid, withAuth } from "@/lib/api-utils";
 import { getDb } from "@/lib/db";
@@ -115,7 +116,49 @@ export async function POST(req: NextRequest) {
         opened_at: null,
       });
 
-      return NextResponse.json({ ok: true, recipientName: targetUser.name }, { status: 201 });
+      // Send real system push notification to her phone(s)
+      const publicVapid = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+      const privateVapid = process.env.VAPID_PRIVATE_KEY;
+      const subject = process.env.VAPID_SUBJECT || "mailto:hello@bloomtracker.app";
+
+      let pushedCount = 0;
+      if (publicVapid && privateVapid) {
+        webpush.setVapidDetails(subject, publicVapid, privateVapid);
+        const subs = (await MongoModels.push_subscriptions
+          .find({ userId: targetUser.id })
+          .lean()) as unknown as { endpoint: string; keys: { p256dh: string; auth: string } }[];
+
+        const payload = JSON.stringify({
+          title: `New note from ${author}`,
+          body: `"${prompt}" — Tap to open your Note Jar`,
+          url: "/",
+        });
+
+        await Promise.all(
+          subs.map(async (sub) => {
+            try {
+              await webpush.sendNotification(
+                { endpoint: sub.endpoint, keys: sub.keys },
+                payload
+              );
+              pushedCount++;
+            } catch (err: unknown) {
+              const statusCode = (err as { statusCode?: number })?.statusCode;
+              if (statusCode === 404 || statusCode === 410) {
+                await MongoModels.push_subscriptions.deleteOne({
+                  userId: targetUser.id,
+                  endpoint: sub.endpoint,
+                });
+              }
+            }
+          })
+        );
+      }
+
+      return NextResponse.json(
+        { ok: true, recipientName: targetUser.name, pushedCount },
+        { status: 201 }
+      );
     }
 
     // Fallback when running locally without MongoDB

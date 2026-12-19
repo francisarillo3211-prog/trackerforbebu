@@ -199,19 +199,49 @@ export function SettingsView() {
 
   const enableBrowserNotifications = async () => {
     if (typeof window === "undefined" || !("Notification" in window)) {
-      notify("Notifications are not supported on this browser", "error");
+      notify("Notifications require adding Bloom to your Home Screen on iPhone", "error");
       return;
     }
     const perm = await Notification.requestPermission();
-    if (perm === "granted") {
-      new Notification("Bloom Reminders Active", {
-        body: "You'll receive gentle reminders right here.",
-        icon: "/icons/icon-192.png",
-      });
-      notify("Browser notifications enabled");
-    } else {
+    if (perm !== "granted") {
       notify("Notification permission was not granted", "error");
+      return;
     }
+
+    const vapidPublic = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+    if (vapidPublic && "serviceWorker" in navigator && "PushManager" in window) {
+      try {
+        const reg = await navigator.serviceWorker.ready;
+        const padding = "=".repeat((4 - (vapidPublic.length % 4)) % 4);
+        const base64 = (vapidPublic + padding).replace(/-/g, "+").replace(/_/g, "/");
+        const raw = window.atob(base64);
+        const keyBytes = new Uint8Array(raw.length);
+        for (let i = 0; i < raw.length; i++) keyBytes[i] = raw.charCodeAt(i);
+
+        let sub = await reg.pushManager.getSubscription();
+        if (!sub) {
+          sub = await reg.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: keyBytes,
+          });
+        }
+        await fetch("/api/push/subscribe", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(sub.toJSON()),
+        });
+        notify("Phone push notifications enabled!");
+        return;
+      } catch {
+        // Fallback to local notification below
+      }
+    }
+
+    new Notification("Bloom Notifications Active", {
+      body: "You'll receive gentle alerts right here.",
+      icon: "/icons/icon-192.png",
+    });
+    notify("Browser notifications enabled");
   };
 
   // Offline-capable JSON export directly from IndexedDB
@@ -634,6 +664,10 @@ export function SettingsView() {
         >
           Enable Device Notifications
         </button>
+        <p className="text-[11px] text-[var(--fg-muted)] leading-relaxed">
+          On iPhone: add Bloom to your Home Screen first, open it from the icon, then tap{" "}
+          <strong>Enable Device Notifications</strong> to receive lock-screen alerts.
+        </p>
       </section>
 
       <button

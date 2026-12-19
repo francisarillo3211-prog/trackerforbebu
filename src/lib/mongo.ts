@@ -237,6 +237,10 @@ export const MongoModels = {
     author: String,
     opened_at: String,
   }),
+  push_subscriptions: makeModel("BloomPushSubscription", "push_subscriptions", {
+    endpoint: String,
+    keys: Schema.Types.Mixed,
+  }),
   user_settings: makeModel("BloomUserSettings", "user_settings", {
     email: String,
     name: String,
