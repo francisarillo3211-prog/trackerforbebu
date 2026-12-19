@@ -248,14 +248,60 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   }, [user?.id, runSync, refreshSyncSummary]);
 
-  // Initial sync on user login / startup
+  // Initial sync on user login / startup + 60s calendar & habit reminder checker
   useEffect(() => {
     if (!user?.id) return;
     const id = setTimeout(() => {
       void runSync(user.id, false);
     }, 50);
-    return () => clearTimeout(id);
-  }, [user?.id, runSync]);
+
+    const checkReminders = async () => {
+      const now = new Date();
+      const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(
+        now.getDate()
+      ).padStart(2, "0")}`;
+      const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(
+        now.getMinutes()
+      ).padStart(2, "0")}`;
+      const firedKey = "bloom_fired_reminders_v1";
+      const fired = new Set<string>(JSON.parse(localStorage.getItem(firedKey) || "[]"));
+
+      const [events, habits] = await Promise.all([
+        localDb.calendar_events.where("userId").equals(user.id).toArray(),
+        localDb.habits.where("userId").equals(user.id).toArray(),
+      ]);
+
+      const fire = (key: string, title: string, body: string) => {
+        if (fired.has(key)) return;
+        fired.add(key);
+        localStorage.setItem(firedKey, JSON.stringify(Array.from(fired).slice(-100)));
+        notify(`${title}: ${body}`);
+        if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+          new Notification(title, { body, icon: "/icons/icon-192.png" });
+        }
+      };
+
+      for (const ev of events) {
+        if (!ev.deletedAt && ev.date === today && ev.time === hhmm) {
+          fire(`ev:${ev.id}:${today}`, "Bloom Calendar Reminder", ev.title);
+        }
+      }
+      for (const hb of habits) {
+        if (!hb.deletedAt && hb.reminder_time === hhmm) {
+          fire(`hb:${hb.id}:${today}`, "Bloom Habit Reminder", hb.title);
+        }
+      }
+    };
+
+    const remInterval = setInterval(() => {
+      void checkReminders();
+    }, 30000);
+
+    return () => {
+      clearTimeout(id);
+      clearInterval(remInterval);
+    };
+  }, [user?.id, runSync, notify]);
 
   const requestSync = useCallback(() => {
     setDataRevision((r) => r + 1);

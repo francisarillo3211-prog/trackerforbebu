@@ -1,12 +1,18 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
+import { CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
 import { useApp } from "../AppContext";
 import { BottomSheet } from "../ui/BottomSheet";
 import { ConfirmSheet } from "../ui/ConfirmSheet";
 import { formatDateISO, todayISO } from "@/lib/dates";
-import { deleteLocalEvent, getLocalEvents, getLocalTasks, saveLocalEvent } from "@/lib/offlineStore";
+import {
+  deleteLocalEvent,
+  getLocalEvents,
+  getLocalHabits,
+  getLocalTasks,
+  saveLocalEvent,
+} from "@/lib/offlineStore";
 
 interface CalendarEvent {
   id: string;
@@ -31,6 +37,7 @@ export function CalendarView() {
   const [viewMode, setViewMode] = useState<"month" | "week">("month");
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [tasks, setTasks] = useState<TaskDue[]>([]);
+  const [habitReminders, setHabitReminders] = useState<{ id: string; title: string; reminder_time: string }[]>([]);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<CalendarEvent | null>(null);
 
@@ -43,10 +50,19 @@ export function CalendarView() {
 
   const load = useCallback(async () => {
     if (!user?.id) return;
-    const [evs, tks] = await Promise.all([getLocalEvents(user.id), getLocalTasks(user.id)]);
+    const [evs, tks, hbs] = await Promise.all([
+      getLocalEvents(user.id),
+      getLocalTasks(user.id),
+      getLocalHabits(user.id, selectedDate),
+    ]);
     setEvents(evs as unknown as CalendarEvent[]);
     setTasks(tks as unknown as TaskDue[]);
-  }, [user]);
+    setHabitReminders(
+      hbs
+        .filter((h) => h.reminder_time)
+        .map((h) => ({ id: h.id, title: h.title, reminder_time: h.reminder_time }))
+    );
+  }, [user, selectedDate]);
 
   useEffect(() => {
     const id = setTimeout(() => { void load(); }, 0);
@@ -82,6 +98,36 @@ export function CalendarView() {
     setDeleteTarget(null);
     requestSync();
     void load();
+  };
+
+  const downloadIcs = (ev: CalendarEvent) => {
+    const dt = ev.date.replace(/-/g, "");
+    const tm = ev.time ? ev.time.replace(":", "") + "00" : "090000";
+    const ics = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//Bloom//Personal Tracker//EN",
+      "BEGIN:VEVENT",
+      `UID:${ev.id}@bloom`,
+      `DTSTART:${dt}T${tm}`,
+      `SUMMARY:${ev.title}`,
+      `DESCRIPTION:${ev.notes || ev.type}`,
+      "BEGIN:VALARM",
+      "TRIGGER:-PT15M",
+      "ACTION:DISPLAY",
+      `DESCRIPTION:${ev.title}`,
+      "END:VALARM",
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ].join("\r\n");
+    const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${ev.title.replace(/[^a-z0-9]/gi, "-").toLowerCase()}.ics`;
+    a.click();
+    URL.revokeObjectURL(url);
+    notify("Calendar file downloaded — open to add to your phone calendar");
   };
 
   const dayEvents = events.filter((ev) => ev.date === selectedDate);
@@ -223,7 +269,7 @@ export function CalendarView() {
           <h2 className="text-sm font-semibold">Schedule for {selectedDate}</h2>
         </div>
 
-        {dayEvents.length === 0 && dayTasks.length === 0 ? (
+        {dayEvents.length === 0 && dayTasks.length === 0 && habitReminders.length === 0 ? (
           <p className="text-xs text-[var(--fg-muted)] py-4 text-center">
             Nothing scheduled on this day yet.
           </p>
@@ -234,21 +280,32 @@ export function CalendarView() {
                 key={ev.id}
                 className="p-3 rounded-2xl bg-[var(--accent-soft)]/50 border border-[var(--border)] flex items-center justify-between gap-2"
               >
-                <div>
+                <div className="min-w-0">
                   <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--accent)]">
                     {ev.type} {ev.recurring !== "none" ? `· ${ev.recurring}` : ""}
                   </span>
-                  <p className="text-sm font-semibold">{ev.title}</p>
+                  <p className="text-sm font-semibold truncate">{ev.title}</p>
                   {ev.time && <p className="text-xs text-[var(--fg-muted)]">{ev.time}</p>}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setDeleteTarget(ev)}
-                  aria-label="Delete event"
-                  className="min-w-[38px] min-h-[38px] rounded-xl flex items-center justify-center text-[var(--fg-muted)] hover:text-rose-500"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => downloadIcs(ev)}
+                    title="Add to Phone Calendar"
+                    aria-label="Add to Phone Calendar"
+                    className="min-w-[38px] min-h-[38px] rounded-xl flex items-center justify-center text-[var(--accent)] hover:bg-[var(--bg-elevated)]"
+                  >
+                    <CalendarPlus className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDeleteTarget(ev)}
+                    aria-label="Delete event"
+                    className="min-w-[38px] min-h-[38px] rounded-xl flex items-center justify-center text-[var(--fg-muted)] hover:text-rose-500"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
             ))}
             {dayTasks.map((t) => (
@@ -263,6 +320,19 @@ export function CalendarView() {
                   <p className={`text-sm font-medium ${t.completed ? "line-through text-[var(--fg-muted)]" : ""}`}>
                     {t.title}
                   </p>
+                </div>
+              </div>
+            ))}
+            {habitReminders.map((hr) => (
+              <div
+                key={hr.id}
+                className="p-3 rounded-2xl bg-[var(--sage-soft)]/50 border border-[var(--border)] flex items-center justify-between"
+              >
+                <div>
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--sage)]">
+                    Habit Reminder · {hr.reminder_time}
+                  </span>
+                  <p className="text-sm font-medium">{hr.title}</p>
                 </div>
               </div>
             ))}
