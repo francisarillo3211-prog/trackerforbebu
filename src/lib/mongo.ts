@@ -15,7 +15,7 @@ export async function connectMongo(): Promise<typeof mongoose> {
   if (!uri) {
     throw new Error("MONGODB_URI environment variable is not set.");
   }
-  if (uri.startsWith("mongodb+srv://")) {
+  if (!process.env.VERCEL && uri.startsWith("mongodb+srv://")) {
     try {
       dns.setServers(["8.8.8.8", "1.1.1.1"]);
       dnsPromises.setServers(["8.8.8.8", "1.1.1.1"]);
@@ -26,6 +26,7 @@ export async function connectMongo(): Promise<typeof mongoose> {
   if (!globalForMongo.__mongooseConn) {
     globalForMongo.__mongooseConn = mongoose.connect(uri, {
       bufferCommands: false,
+      serverSelectionTimeoutMS: 8000,
     });
   }
   return globalForMongo.__mongooseConn;

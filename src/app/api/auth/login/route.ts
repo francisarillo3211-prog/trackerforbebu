@@ -43,6 +43,7 @@ export async function POST(req: NextRequest) {
     return res;
   } catch (err) {
     console.error("Login error:", err);
-    return NextResponse.json({ error: "Could not sign in." }, { status: 500 });
+    const detail = err instanceof Error ? err.message : "Could not sign in.";
+    return NextResponse.json({ error: detail }, { status: 500 });
   }
 }

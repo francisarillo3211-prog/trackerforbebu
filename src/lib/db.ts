@@ -7,7 +7,8 @@ const globalForDb = globalThis as unknown as {
 };
 
 function initDb(): DatabaseSync {
-  const dataDir = path.join(process.cwd(), "data");
+  const baseDir = process.env.VERCEL ? "/tmp" : process.cwd();
+  const dataDir = path.join(baseDir, "data");
   if (!fs.existsSync(dataDir)) {
     fs.mkdirSync(dataDir, { recursive: true });
   }

@@ -37,6 +37,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Password must be at least 6 characters." }, { status: 400 });
     }
 
+    if (process.env.VERCEL && !isMongoConfigured()) {
+      return NextResponse.json(
+        { error: "MONGODB_URI is not set in Vercel Environment Variables." },
+        { status: 500 }
+      );
+    }
+
     const userId = uid();
     const now = new Date().toISOString();
     const passwordHash = hashPassword(password);
@@ -197,6 +204,7 @@ export async function POST(req: NextRequest) {
     return res;
   } catch (err) {
     console.error("Register error:", err);
-    return NextResponse.json({ error: "Could not create account." }, { status: 500 });
+    const detail = err instanceof Error ? err.message : "Could not create account.";
+    return NextResponse.json({ error: detail }, { status: 500 });
   }
 }
