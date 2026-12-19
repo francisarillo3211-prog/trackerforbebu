@@ -24,10 +24,15 @@ export async function connectMongo(): Promise<typeof mongoose> {
     }
   }
   if (!globalForMongo.__mongooseConn) {
-    globalForMongo.__mongooseConn = mongoose.connect(uri, {
-      bufferCommands: false,
-      serverSelectionTimeoutMS: 8000,
-    });
+    globalForMongo.__mongooseConn = mongoose
+      .connect(uri, {
+        bufferCommands: false,
+        serverSelectionTimeoutMS: 8000,
+      })
+      .catch((err) => {
+        globalForMongo.__mongooseConn = undefined;
+        throw err;
+      });
   }
   return globalForMongo.__mongooseConn;
 }
