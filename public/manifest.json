@@ -1,0 +1,24 @@
+{
+  "name": "Bloom — Personal Life & Wellness Space",
+  "short_name": "Bloom",
+  "description": "A calm, personal space for habits, routines, mood, wellness, journal, and goals.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#FAF6F3",
+  "theme_color": "#D48C98",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,178 @@
+"use client";
+
+import React, { useState } from "react";
+import { Flower2, Lock, Mail, Sparkles, User } from "lucide-react";
+import { useApp } from "./AppContext";
+
+export function AuthScreen() {
+  const { refreshUser } = useApp();
+  const [mode, setMode] = useState<"login" | "register">("register");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [includeStarter, setIncludeStarter] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    setLoading(true);
+    try {
+      const endpoint = mode === "register" ? "/api/auth/register" : "/api/auth/login";
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, email, password, includeStarter }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Something went wrong.");
+      } else {
+        await refreshUser();
+      }
+    } catch {
+      setError("Unable to connect. Please check your connection.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="min-h-dvh flex items-center justify-center px-4 py-8 bg-[var(--bg)]">
+      <div className="w-full max-w-md card-surface p-6 sm:p-8">
+        <div className="flex flex-col items-center text-center mb-6">
+          <div className="w-14 h-14 rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center mb-3">
+            <Flower2 className="w-7 h-7" />
+          </div>
+          <h1 className="font-editorial text-3xl font-semibold text-[var(--fg)]">
+            Welcome to Bloom
+          </h1>
+          <p className="text-sm text-[var(--fg-muted)] mt-1">
+            Your private space for gentle habits, routines, mood, and daily reflections.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-[var(--bg-soft)] mb-5">
+          <button
+            type="button"
+            onClick={() => {
+              setMode("register");
+              setError("");
+            }}
+            className={`min-h-[44px] rounded-xl text-sm font-medium transition ${
+              mode === "register"
+                ? "bg-[var(--bg-elevated)] text-[var(--fg)] shadow-sm"
+                : "text-[var(--fg-muted)]"
+            }`}
+          >
+            Create Space
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMode("login");
+              setError("");
+            }}
+            className={`min-h-[44px] rounded-xl text-sm font-medium transition ${
+              mode === "login"
+                ? "bg-[var(--bg-elevated)] text-[var(--fg)] shadow-sm"
+                : "text-[var(--fg-muted)]"
+            }`}
+          >
+            Sign In
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+          {mode === "register" && (
+            <div>
+              <label className="block text-xs font-medium text-[var(--fg-muted)] mb-1">
+                Your Name
+              </label>
+              <div className="relative">
+                <User className="w-4 h-4 text-[var(--fg-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="e.g. Sophia"
+                  className="w-full min-h-[46px] pl-10 pr-4 rounded-2xl border border-[var(--border)] bg-[var(--bg)] text-sm text-[var(--fg)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
+                />
+              </div>
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-medium text-[var(--fg-muted)] mb-1">
+              Email Address
+            </label>
+            <div className="relative">
+              <Mail className="w-4 h-4 text-[var(--fg-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+                className="w-full min-h-[46px] pl-10 pr-4 rounded-2xl border border-[var(--border)] bg-[var(--bg)] text-sm text-[var(--fg)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-[var(--fg-muted)] mb-1">
+              Password
+            </label>
+            <div className="relative">
+              <Lock className="w-4 h-4 text-[var(--fg-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="At least 6 characters"
+                className="w-full min-h-[46px] pl-10 pr-4 rounded-2xl border border-[var(--border)] bg-[var(--bg)] text-sm text-[var(--fg)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
+              />
+            </div>
+          </div>
+
+          {mode === "register" && (
+            <label className="flex items-start gap-2.5 p-3 rounded-2xl bg-[var(--bg-soft)] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={includeStarter}
+                onChange={(e) => setIncludeStarter(e.target.checked)}
+                className="mt-0.5 accent-[var(--accent)] w-4 h-4"
+              />
+              <span className="text-xs text-[var(--fg-muted)] leading-relaxed">
+                Include gentle starter habits &amp; daily routine templates (you can edit or remove them anytime)
+              </span>
+            </label>
+          )}
+
+          {error && (
+            <div className="p-3 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-xs text-rose-500">
+              {error}
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full min-h-[48px] rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] font-semibold text-sm flex items-center justify-center gap-2 hover:opacity-90 disabled:opacity-60 transition"
+          >
+            <Sparkles className="w-4 h-4" />
+            {loading
+              ? "Preparing your space..."
+              : mode === "register"
+              ? "Start My Space"
+              : "Enter My Space"}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}

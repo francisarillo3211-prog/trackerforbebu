@@ -1,26 +1,104 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg: #FAF6F3;
+  --bg-elevated: #FFFFFF;
+  --bg-soft: #F4ECE7;
+  --fg: #2D2426;
+  --fg-muted: #7C6E71;
+  --border: #EDE2DC;
+  --accent: #D48C98;
+  --accent-soft: #F8E8EB;
+  --accent-fg: #FFFFFF;
+  --sage: #8FB39E;
+  --sage-soft: #EAF2ED;
+  --lavender: #A79AC9;
+  --lavender-soft: #EFEBF8;
+  --peach: #E8A693;
+  --peach-soft: #FBECE7;
+  --shadow: 0 4px 20px -4px rgba(72, 48, 52, 0.06);
+}
+
+[data-theme="lavender"] {
+  --accent: #9B8EC4;
+  --accent-soft: #EFEBF8;
+}
+
+[data-theme="sage"] {
+  --accent: #7DA48E;
+  --accent-soft: #EAF2ED;
+}
+
+[data-theme="peach"] {
+  --accent: #E2957E;
+  --accent-soft: #FBECE7;
+}
+
+[data-dark="true"] {
+  --bg: #181416;
+  --bg-elevated: #221D1F;
+  --bg-soft: #2C2528;
+  --fg: #F5EFEF;
+  --fg-muted: #AFA2A5;
+  --border: #362D31;
+  --accent-soft: rgba(212, 140, 152, 0.16);
+  --sage-soft: rgba(143, 179, 158, 0.16);
+  --lavender-soft: rgba(167, 154, 201, 0.16);
+  --peach-soft: rgba(232, 166, 147, 0.16);
+  --shadow: 0 6px 24px -6px rgba(0, 0, 0, 0.45);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-plus-jakarta), -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-serif: var(--font-cormorant), Georgia, serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html,
+body {
+  background-color: var(--bg);
+  color: var(--fg);
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+.font-editorial {
+  font-family: var(--font-serif);
+}
+
+.card-surface {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  border-radius: 1.25rem;
+}
+
+.pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+.pt-safe {
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+}
+
+@keyframes gentlePop {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.7;
+  }
+  60% {
+    transform: scale(1.04);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-pop {
+  animation: gentlePop 0.25s ease-out;
 }
