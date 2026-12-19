@@ -137,6 +137,23 @@ export function AuthScreen() {
                 className="w-full min-h-[46px] pl-10 pr-4 rounded-2xl border border-[var(--border)] bg-[var(--bg)] text-sm text-[var(--fg)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
               />
             </div>
+            {mode === "register" && password.length > 0 && (
+              <p
+                className={`text-[11px] mt-1 ${
+                  password.length >= 10
+                    ? "text-[var(--sage)]"
+                    : password.length >= 6
+                    ? "text-[var(--fg-muted)]"
+                    : "text-rose-500"
+                }`}
+              >
+                {password.length < 6
+                  ? `${6 - password.length} more character(s) needed`
+                  : password.length >= 10
+                  ? "Strong password ✓"
+                  : "Good password ✓"}
+              </p>
+            )}
           </div>
 
           {mode === "register" && (

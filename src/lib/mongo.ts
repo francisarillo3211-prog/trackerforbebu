@@ -77,6 +77,8 @@ export const MongoModels = {
     sleep_goal_hours: Number,
     daily_affirmation: String,
     little_reminder: String,
+    email_reminders_enabled: Number,
+    reminder_time: String,
     created_at: String,
   }),
   sessions: makeModel("BloomSession", "sessions", {

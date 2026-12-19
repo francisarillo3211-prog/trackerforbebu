@@ -9,6 +9,7 @@ import {
   Download,
   Heart,
   LogOut,
+  Mail,
   Moon,
   Palette,
   RefreshCw,
@@ -80,6 +81,9 @@ export function SettingsView() {
   const [reminder, setReminder] = useState(user?.little_reminder || "");
   const [waterGoal, setWaterGoal] = useState(user?.water_goal_ml || 2000);
   const [sleepGoal, setSleepGoal] = useState(user?.sleep_goal_hours || 8);
+  const [emailReminders, setEmailReminders] = useState(Boolean(user?.email_reminders_enabled));
+  const [reminderTime, setReminderTime] = useState(user?.reminder_time || "08:30");
+  const [sendingTestEmail, setSendingTestEmail] = useState(false);
   const [saving, setSaving] = useState(false);
   const [syncLogs, setSyncLogs] = useState<SyncLogItem[]>([]);
   const [confirmClearLogs, setConfirmClearLogs] = useState(false);
@@ -99,18 +103,66 @@ export function SettingsView() {
 
   const saveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!name.trim()) {
+      notify("Please enter your name", "error");
+      return;
+    }
+    if (waterGoal < 500 || waterGoal > 6000) {
+      notify("Water goal should be between 500 and 6000 ml", "error");
+      return;
+    }
+    if (sleepGoal < 4 || sleepGoal > 14) {
+      notify("Sleep goal should be between 4 and 14 hours", "error");
+      return;
+    }
     setSaving(true);
     try {
       await updateUserPrefs({
-        name,
+        name: name.trim(),
         daily_affirmation: affirmation,
         little_reminder: reminder,
         water_goal_ml: waterGoal,
         sleep_goal_hours: sleepGoal,
+        email_reminders_enabled: emailReminders ? 1 : 0,
+        reminder_time: reminderTime,
       });
       notify("Profile & preferences saved");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const sendTestEmail = async () => {
+    setSendingTestEmail(true);
+    try {
+      const res = await fetch("/api/reminders/email", { method: "POST" });
+      const data = await res.json();
+      if (res.ok) {
+        notify(`Test reminder sent to ${user?.email}`);
+      } else {
+        notify(data.error || "Could not send email", "error");
+      }
+    } catch {
+      notify("Unable to reach email service", "error");
+    } finally {
+      setSendingTestEmail(false);
+    }
+  };
+
+  const enableBrowserNotifications = async () => {
+    if (typeof window === "undefined" || !("Notification" in window)) {
+      notify("Notifications are not supported on this browser", "error");
+      return;
+    }
+    const perm = await Notification.requestPermission();
+    if (perm === "granted") {
+      new Notification("Bloom Reminders Active", {
+        body: "You'll receive gentle reminders right here.",
+        icon: "/icons/icon-192.png",
+      });
+      notify("Browser notifications enabled");
+    } else {
+      notify("Notification permission was not granted", "error");
     }
   };
 
@@ -423,6 +475,62 @@ export function SettingsView() {
           {saving ? "Saving..." : "Save Preferences"}
         </button>
       </form>
+
+      {/* Email & Device Reminders */}
+      <section className="card-surface p-4 sm:p-5 space-y-3">
+        <h2 className="text-sm font-semibold flex items-center gap-2">
+          <Mail className="w-4 h-4 text-[var(--accent)]" />
+          Gentle Reminders
+        </h2>
+        <label className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-[var(--bg)] border border-[var(--border)] cursor-pointer">
+          <div>
+            <p className="text-sm font-medium">Daily Email Summary</p>
+            <p className="text-[11px] text-[var(--fg-muted)]">
+              Receive your habits, tasks &amp; affirmation at {user?.email}
+            </p>
+          </div>
+          <input
+            type="checkbox"
+            checked={emailReminders}
+            onChange={(e) => {
+              const checked = e.target.checked;
+              setEmailReminders(checked);
+              void updateUserPrefs({ email_reminders_enabled: checked ? 1 : 0 });
+            }}
+            className="w-5 h-5 accent-[var(--accent)]"
+          />
+        </label>
+
+        {emailReminders && (
+          <div className="flex flex-wrap items-center gap-2.5">
+            <input
+              type="time"
+              value={reminderTime}
+              onChange={(e) => {
+                setReminderTime(e.target.value);
+                void updateUserPrefs({ reminder_time: e.target.value });
+              }}
+              className="min-h-[42px] px-3 rounded-2xl border border-[var(--border)] bg-[var(--bg)] text-xs"
+            />
+            <button
+              type="button"
+              disabled={sendingTestEmail}
+              onClick={() => void sendTestEmail()}
+              className="min-h-[42px] px-4 rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] text-xs font-semibold disabled:opacity-50"
+            >
+              {sendingTestEmail ? "Sending..." : "Send Test Email"}
+            </button>
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={() => void enableBrowserNotifications()}
+          className="w-full min-h-[42px] px-4 rounded-2xl border border-[var(--border)] bg-[var(--bg)] text-xs font-semibold hover:bg-[var(--bg-soft)] transition"
+        >
+          Enable Device Notifications
+        </button>
+      </section>
 
       <button
         type="button"

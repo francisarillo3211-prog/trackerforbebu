@@ -29,14 +29,14 @@ export function BottomSheet({ open, onClose, title, subtitle, children }: Bottom
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/40 backdrop-blur-[2px] animate-fadeIn"
+      className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/40 backdrop-blur-[2px] animate-backdrop-fade"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label={title}
     >
       <div
-        className="w-full md:max-w-lg bg-[var(--bg-elevated)] border border-[var(--border)] rounded-t-3xl md:rounded-3xl shadow-2xl max-h-[90dvh] flex flex-col pb-safe"
+        className="w-full md:max-w-lg bg-[var(--bg-elevated)] border border-[var(--border)] rounded-t-3xl md:rounded-3xl shadow-2xl max-h-[90dvh] flex flex-col pb-safe animate-sheet-up"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex justify-center pt-2.5 pb-1 md:hidden">

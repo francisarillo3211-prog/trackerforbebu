@@ -188,12 +188,16 @@ export function DashboardView() {
       </div>
 
       {/* Daily Progress Ring + Affirmation */}
-      <div className="card-surface p-5 flex items-center gap-4 sm:gap-6">
+      <div
+        className={`card-surface p-5 flex items-center gap-4 sm:gap-6 transition-all ${
+          (data?.dailyProgressPct || 0) === 100 ? "ring-2 ring-[var(--accent)]/40" : ""
+        }`}
+      >
         <ProgressRing
           percentage={data?.dailyProgressPct || 0}
           size={104}
           strokeWidth={9}
-          sublabel="today"
+          sublabel={(data?.dailyProgressPct || 0) === 100 ? "all done!" : "today"}
         />
         <div className="min-w-0 flex-1">
           <div className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] mb-2">

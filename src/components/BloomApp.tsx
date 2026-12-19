@@ -40,18 +40,20 @@ function MainRouter() {
 
   return (
     <AppShell>
-      {activeSection === "home" && <DashboardView />}
-      {activeSection === "habits" && <HabitsView />}
-      {activeSection === "routine" && <RoutineView />}
-      {activeSection === "tasks" && <TasksView />}
-      {activeSection === "wellness" && <WellnessView />}
-      {activeSection === "mood" && <MoodView />}
-      {activeSection === "goals" && <GoalsView />}
-      {activeSection === "journal" && <JournalView />}
-      {activeSection === "finance" && <FinanceView />}
-      {activeSection === "calendar" && <CalendarView />}
-      {activeSection === "insights" && <InsightsView />}
-      {activeSection === "settings" && <SettingsView />}
+      <div key={activeSection} className="animate-view-enter">
+        {activeSection === "home" && <DashboardView />}
+        {activeSection === "habits" && <HabitsView />}
+        {activeSection === "routine" && <RoutineView />}
+        {activeSection === "tasks" && <TasksView />}
+        {activeSection === "wellness" && <WellnessView />}
+        {activeSection === "mood" && <MoodView />}
+        {activeSection === "goals" && <GoalsView />}
+        {activeSection === "journal" && <JournalView />}
+        {activeSection === "finance" && <FinanceView />}
+        {activeSection === "calendar" && <CalendarView />}
+        {activeSection === "insights" && <InsightsView />}
+        {activeSection === "settings" && <SettingsView />}
+      </div>
     </AppShell>
   );
 }

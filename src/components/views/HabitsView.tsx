@@ -55,6 +55,7 @@ export function HabitsView() {
   const [scheduleDays, setScheduleDays] = useState<number[]>([0, 1, 2, 3, 4, 5, 6]);
   const [color, setColor] = useState("rose");
   const [reminderTime, setReminderTime] = useState("");
+  const [formError, setFormError] = useState("");
 
   const weekDays = getLastNDays(7, todayISO());
   const last14 = getLastNDays(14, todayISO());
@@ -82,6 +83,7 @@ export function HabitsView() {
     setScheduleDays([0, 1, 2, 3, 4, 5, 6]);
     setColor("rose");
     setReminderTime("");
+    setFormError("");
     setSheetOpen(true);
   };
 
@@ -93,15 +95,38 @@ export function HabitsView() {
     setScheduleDays(h.schedule_days);
     setColor(h.color);
     setReminderTime(h.reminder_time || "");
+    setFormError("");
     setSheetOpen(true);
   };
 
   const saveHabit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !user?.id) return;
+    setFormError("");
+    if (!user?.id) return;
+    const trimmed = title.trim();
+    if (!trimmed) {
+      setFormError("Please enter a habit name.");
+      return;
+    }
+    if (trimmed.length > 80) {
+      setFormError("Habit name must be 80 characters or fewer.");
+      return;
+    }
+    if (
+      habits.some(
+        (h) => h.title.toLowerCase() === trimmed.toLowerCase() && h.id !== editing?.id
+      )
+    ) {
+      setFormError("You already have a habit with this name.");
+      return;
+    }
+    if (scheduleType !== "daily" && scheduleDays.length === 0) {
+      setFormError("Please select at least one day for your schedule.");
+      return;
+    }
     await saveLocalHabit(user.id, {
       id: editing?.id,
-      title: title.trim(),
+      title: trimmed,
       category,
       schedule_type: scheduleType,
       schedule_days: scheduleDays,
@@ -393,6 +418,11 @@ export function HabitsView() {
             </div>
           </div>
 
+          {formError && (
+            <p className="text-xs text-rose-500 bg-rose-500/10 px-3 py-2 rounded-xl">
+              {formError}
+            </p>
+          )}
           <button
             type="submit"
             className="w-full min-h-[48px] rounded-2xl bg-[var(--accent)] text-white font-semibold text-sm"

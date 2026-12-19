@@ -36,6 +36,8 @@ export interface UserData {
   sleep_goal_hours: number;
   daily_affirmation: string;
   little_reminder: string;
+  email_reminders_enabled?: number;
+  reminder_time?: string;
 }
 
 export type BannerStatus = "ONLINE" | "OFFLINE" | "SYNCING" | "SYNC_COMPLETE" | "SYNC_ERROR";

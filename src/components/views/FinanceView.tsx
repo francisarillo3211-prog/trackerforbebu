@@ -103,14 +103,31 @@ export function FinanceView() {
   const saveTx = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user?.id) return;
+    const amt = Number(txAmount);
+    if (!Number.isFinite(amt) || amt <= 0) {
+      notify("Please enter an amount greater than 0", "error");
+      return;
+    }
     await saveLocalTransaction(user.id, {
       type: txType,
-      amount: Number(txAmount),
+      amount: amt,
       category: txType === "income" ? "Income" : txCategory,
-      note: txNote,
+      note: txNote.trim(),
       date: txDate,
     });
-    notify("Transaction recorded");
+    if (txType === "expense") {
+      const budget = budgets.find((b) => b.category === txCategory);
+      const alreadySpent = monthTx
+        .filter((t) => t.type === "expense" && t.category === txCategory)
+        .reduce((s, t) => s + t.amount, 0);
+      if (budget && alreadySpent + amt > budget.monthly_limit) {
+        notify(`Saved · Note: ${txCategory} is now over its $${budget.monthly_limit} budget`);
+      } else {
+        notify("Transaction recorded");
+      }
+    } else {
+      notify("Income recorded");
+    }
     setTxAmount("");
     setTxNote("");
     setTxOpen(false);
@@ -121,10 +138,15 @@ export function FinanceView() {
   const saveSavingsGoal = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user?.id) return;
+    const target = Number(sgTarget);
+    if (!sgTitle.trim() || !Number.isFinite(target) || target <= 0) {
+      notify("Enter a goal name and target greater than 0", "error");
+      return;
+    }
     await saveLocalSavingsGoal(user.id, {
-      title: sgTitle,
-      target_amount: Number(sgTarget),
-      current_amount: Number(sgCurrent) || 0,
+      title: sgTitle.trim(),
+      target_amount: target,
+      current_amount: Math.max(0, Number(sgCurrent) || 0),
     });
     notify("Savings goal added");
     setSgTitle("");
@@ -145,7 +167,12 @@ export function FinanceView() {
   const saveBudget = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user?.id) return;
-    await saveLocalBudget(user.id, bCategory, Number(bLimit));
+    const limit = Number(bLimit);
+    if (!Number.isFinite(limit) || limit <= 0) {
+      notify("Monthly limit must be greater than 0", "error");
+      return;
+    }
+    await saveLocalBudget(user.id, bCategory, limit);
     notify("Budget limit saved");
     setBLimit("");
     setBudgetOpen(false);

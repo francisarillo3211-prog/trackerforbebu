@@ -16,6 +16,8 @@ export interface UserProfile {
   sleep_goal_hours: number;
   daily_affirmation: string;
   little_reminder: string;
+  email_reminders_enabled: number;
+  reminder_time: string;
   created_at: string;
 }
 
@@ -107,6 +109,8 @@ export async function getCurrentUser(): Promise<UserProfile | null> {
         "I am growing at my own gentle pace, and today is full of quiet possibilities.",
       little_reminder:
         u.little_reminder || "Drink a glass of water, unclench your jaw, and take one soft breath.",
+      email_reminders_enabled: Number(u.email_reminders_enabled || 0),
+      reminder_time: u.reminder_time || "08:30",
       created_at: u.created_at || "",
     };
   }

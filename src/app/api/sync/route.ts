@@ -94,7 +94,16 @@ export async function POST(req: NextRequest) {
       await connectMongo();
 
       for (const op of operations) {
-        if (!SYNC_COLLECTIONS.includes(op.collection) || !op.recordId) continue;
+        if (
+          !op ||
+          !SYNC_COLLECTIONS.includes(op.collection) ||
+          typeof op.recordId !== "string" ||
+          !op.recordId.trim() ||
+          !op.payload ||
+          typeof op.payload !== "object"
+        ) {
+          continue;
+        }
         const Model = MongoModels[op.collection];
         const existing = (await Model.findOne({
           userId: user.id,

@@ -30,6 +30,14 @@ export async function PATCH(req: NextRequest) {
       body.daily_affirmation !== undefined ? String(body.daily_affirmation) : user.daily_affirmation;
     const little_reminder =
       body.little_reminder !== undefined ? String(body.little_reminder) : user.little_reminder;
+    const email_reminders_enabled =
+      body.email_reminders_enabled !== undefined
+        ? body.email_reminders_enabled
+          ? 1
+          : 0
+        : user.email_reminders_enabled;
+    const reminder_time =
+      body.reminder_time !== undefined ? String(body.reminder_time) : user.reminder_time;
 
     if (isMongoConfigured()) {
       await connectMongo();
@@ -45,6 +53,8 @@ export async function PATCH(req: NextRequest) {
             sleep_goal_hours,
             daily_affirmation,
             little_reminder,
+            email_reminders_enabled,
+            reminder_time,
             updatedAt: new Date().toISOString(),
           },
         }
@@ -60,6 +70,8 @@ export async function PATCH(req: NextRequest) {
           sleep_goal_hours,
           daily_affirmation,
           little_reminder,
+          email_reminders_enabled,
+          reminder_time,
         },
       });
     }
