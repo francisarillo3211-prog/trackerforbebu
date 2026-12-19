@@ -4,10 +4,10 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
   BarChart3,
   CalendarDays,
+  ChevronDown,
   Cloud,
   Download,
   Heart,
-  History,
   LogOut,
   Moon,
   Palette,
@@ -16,7 +16,6 @@ import {
   Smile,
   Sun,
   Target,
-  Trash2,
   Upload,
   Wallet,
 } from "lucide-react";
@@ -84,6 +83,7 @@ export function SettingsView() {
   const [saving, setSaving] = useState(false);
   const [syncLogs, setSyncLogs] = useState<SyncLogItem[]>([]);
   const [confirmClearLogs, setConfirmClearLogs] = useState(false);
+  const [showAdvancedBackup, setShowAdvancedBackup] = useState(false);
 
   const loadHistory = useCallback(async () => {
     if (!user?.id) return;
@@ -189,11 +189,11 @@ export function SettingsView() {
   };
 
   const syncLabelMap: Record<string, string> = {
-    SAVED_LOCALLY: "SAVED LOCALLY",
-    WAITING_FOR_INTERNET: "WAITING FOR INTERNET",
-    SYNCING_TO_CLOUD: "SYNCING TO CLOUD",
-    SYNCED_WITH_MONGODB: "SYNCED WITH MONGODB",
-    SYNC_ERROR: "SYNC ERROR",
+    SAVED_LOCALLY: "Saved on device",
+    WAITING_FOR_INTERNET: "Offline · waiting to sync",
+    SYNCING_TO_CLOUD: "Syncing...",
+    SYNCED_WITH_MONGODB: "Backed up",
+    SYNC_ERROR: "Needs retry",
   };
 
   return (
@@ -226,107 +226,102 @@ export function SettingsView() {
         </div>
       </section>
 
-      {/* Cloud Sync & Offline Status Card */}
+      {/* Backup & Advanced (Collapsed by default for a clean experience) */}
       <section className="card-surface p-4 sm:p-5 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setShowAdvancedBackup((v) => !v)}
+          className="w-full flex items-center justify-between text-left"
+        >
+          <div className="flex items-center gap-2.5">
             <Cloud className="w-4 h-4 text-[var(--accent)]" />
-            Cloud Sync &amp; Local Storage
-          </h2>
-          <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
-            {syncLabelMap[syncSummary.state] || syncSummary.state}
-          </span>
-        </div>
+            <div>
+              <h2 className="text-sm font-semibold">Backup &amp; Sync</h2>
+              <p className="text-[11px] text-[var(--fg-muted)]">
+                {syncLabelMap[syncSummary.state] || "Backed up"}
+                {syncSummary.lastSyncedAt
+                  ? ` · ${new Date(syncSummary.lastSyncedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+                  : ""}
+              </p>
+            </div>
+          </div>
+          <ChevronDown
+            className={`w-4 h-4 text-[var(--fg-muted)] transition-transform ${
+              showAdvancedBackup ? "rotate-180" : ""
+            }`}
+          />
+        </button>
 
-        <div className="text-xs text-[var(--fg-muted)] space-y-1">
-          <p>
-            Pending local changes: <strong className="text-[var(--fg)]">{syncSummary.pendingCount}</strong>
-            {syncSummary.errorCount > 0 && (
-              <span className="text-rose-500 ml-2">({syncSummary.errorCount} failed)</span>
-            )}
-          </p>
-          <p>
-            Last synced:{" "}
-            <strong className="text-[var(--fg)]">
-              {syncSummary.lastSyncedAt
-                ? new Date(syncSummary.lastSyncedAt).toLocaleString()
-                : "Not synced yet"}
-            </strong>
-          </p>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            disabled={!isOnline || syncSummary.state === "SYNCING_TO_CLOUD"}
-            onClick={() => void triggerSyncNow()}
-            className="min-h-[42px] px-4 rounded-2xl bg-[var(--accent)] text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            <span>Sync Now</span>
-          </button>
-          {syncSummary.errorCount > 0 && (
-            <button
-              type="button"
-              onClick={() => void retrySync()}
-              className="min-h-[42px] px-4 rounded-2xl bg-[var(--peach-soft)] text-xs font-semibold"
-            >
-              Retry Failed
-            </button>
-          )}
-        </div>
-
-        {syncLogs.length > 0 && (
-          <div className="pt-2 border-t border-[var(--border)] space-y-1.5">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold text-[var(--fg-muted)] flex items-center gap-1">
-                <History className="w-3.5 h-3.5" /> Recent Sync History
-              </span>
+        {showAdvancedBackup && (
+          <div className="pt-3 border-t border-[var(--border)] space-y-3">
+            <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                onClick={() => setConfirmClearLogs(true)}
-                className="text-[11px] text-[var(--fg-muted)] hover:text-rose-500 flex items-center gap-1"
+                disabled={!isOnline || syncSummary.state === "SYNCING_TO_CLOUD"}
+                onClick={() => void triggerSyncNow()}
+                className="min-h-[40px] px-4 rounded-2xl bg-[var(--accent)] text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50"
               >
-                <Trash2 className="w-3 h-3" /> Clear
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Sync Now</span>
               </button>
+              {syncSummary.errorCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => void retrySync()}
+                  className="min-h-[40px] px-4 rounded-2xl bg-[var(--peach-soft)] text-xs font-semibold"
+                >
+                  Retry Failed
+                </button>
+              )}
+              {syncLogs.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setConfirmClearLogs(true)}
+                  className="min-h-[40px] px-3 rounded-2xl bg-[var(--bg-soft)] text-xs text-[var(--fg-muted)]"
+                >
+                  Clear History
+                </button>
+              )}
             </div>
-            <div className="max-h-28 overflow-y-auto space-y-1">
-              {syncLogs.slice(0, 5).map((l) => (
-                <div key={l.id} className="text-[11px] flex justify-between gap-2 text-[var(--fg-muted)]">
-                  <span className="truncate">{l.message}</span>
-                  <span className="shrink-0">{new Date(l.timestamp).toLocaleTimeString()}</span>
-                </div>
-              ))}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => void handleLocalExport()}
+                className="min-h-[44px] px-4 rounded-2xl border border-[var(--border)] bg-[var(--bg)] flex items-center justify-center gap-2 text-xs font-semibold hover:bg-[var(--bg-soft)]"
+              >
+                <Download className="w-4 h-4 text-[var(--accent)]" />
+                <span>Export Data (JSON)</span>
+              </button>
+              <label className="min-h-[44px] px-4 rounded-2xl border border-[var(--border)] bg-[var(--bg)] flex items-center justify-center gap-2 text-xs font-semibold cursor-pointer hover:bg-[var(--bg-soft)]">
+                <Upload className="w-4 h-4 text-[var(--sage)]" />
+                <span>Restore Backup</span>
+                <input type="file" accept="application/json" onChange={handleRestore} className="hidden" />
+              </label>
             </div>
           </div>
         )}
       </section>
 
-      {/* PWA Install Card & Instructions */}
-      <section className="card-surface p-4 bg-[var(--accent-soft)]/40 space-y-2.5">
-        <div className="flex items-center justify-between gap-3">
+      {/* PWA Install Card */}
+      {canInstallPwa && (
+        <section className="card-surface p-4 bg-[var(--accent-soft)]/40 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Smartphone className="w-5 h-5 text-[var(--accent)] shrink-0" />
             <div>
-              <p className="text-sm font-semibold">Install Bloom on Your Phone</p>
-              <p className="text-xs text-[var(--fg-muted)]">Works offline directly from your home screen</p>
+              <p className="text-sm font-semibold">Add Bloom to Home Screen</p>
+              <p className="text-xs text-[var(--fg-muted)]">Open like a native app anytime</p>
             </div>
           </div>
-          {canInstallPwa && (
-            <button
-              type="button"
-              onClick={promptInstallPwa}
-              className="min-h-[42px] px-4 rounded-2xl bg-[var(--accent)] text-white text-xs font-semibold shrink-0"
-            >
-              Install
-            </button>
-          )}
-        </div>
-        <p className="text-[11px] text-[var(--fg-muted)] leading-relaxed">
-          <strong>iPhone (Safari):</strong> Tap Share → &ldquo;Add to Home Screen&rdquo;.{" "}
-          <strong>Android (Chrome):</strong> Tap Menu (⋮) → &ldquo;Install app&rdquo;.
-        </p>
-      </section>
+          <button
+            type="button"
+            onClick={promptInstallPwa}
+            className="min-h-[40px] px-4 rounded-2xl bg-[var(--accent)] text-white text-xs font-semibold shrink-0"
+          >
+            Install
+          </button>
+        </section>
+      )}
 
       {/* Themes & Dark Mode */}
       <section className="card-surface p-4 sm:p-5 space-y-4">
@@ -428,26 +423,6 @@ export function SettingsView() {
           {saving ? "Saving..." : "Save Preferences"}
         </button>
       </form>
-
-      {/* Export & Restore */}
-      <section className="card-surface p-4 sm:p-5 space-y-3">
-        <h2 className="text-sm font-semibold">Data &amp; Backup (Works Offline)</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <button
-            type="button"
-            onClick={() => void handleLocalExport()}
-            className="min-h-[46px] px-4 rounded-2xl border border-[var(--border)] bg-[var(--bg)] flex items-center justify-center gap-2 text-xs font-semibold hover:bg-[var(--bg-soft)]"
-          >
-            <Download className="w-4 h-4 text-[var(--accent)]" />
-            <span>Export Personal Data (JSON)</span>
-          </button>
-          <label className="min-h-[46px] px-4 rounded-2xl border border-[var(--border)] bg-[var(--bg)] flex items-center justify-center gap-2 text-xs font-semibold cursor-pointer hover:bg-[var(--bg-soft)]">
-            <Upload className="w-4 h-4 text-[var(--sage)]" />
-            <span>Restore from Backup</span>
-            <input type="file" accept="application/json" onChange={handleRestore} className="hidden" />
-          </label>
-        </div>
-      </section>
 
       <button
         type="button"

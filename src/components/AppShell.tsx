@@ -65,16 +65,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   } = useApp();
   const [moreOpen, setMoreOpen] = useState(false);
 
+  const showBanner = bannerStatus !== "ONLINE";
   const statusText =
     bannerStatus === "OFFLINE"
-      ? "OFFLINE — No internet connection. Your changes are being saved on this device."
+      ? "Offline mode — your changes are safely saved on this device"
       : bannerStatus === "SYNCING"
-      ? "SYNCING — Synchronizing your latest changes."
+      ? "Saving your latest changes..."
       : bannerStatus === "SYNC_COMPLETE"
-      ? "SYNC COMPLETE — Your data is up to date."
-      : bannerStatus === "SYNC_ERROR"
-      ? `SYNC ERROR — ${syncSummary.errorCount} item(s) waiting to retry.`
-      : "ONLINE — Connected and synchronized.";
+      ? "Everything is up to date"
+      : `Couldn't sync ${syncSummary.errorCount} item(s) — tap to retry`;
 
   const isPlannerActive = activeSection === "routine" || activeSection === "tasks";
 
@@ -148,37 +147,40 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Content */}
       <div className="flex-1 lg:pl-64 flex flex-col min-w-0">
-        {/* Subtle Connection & Sync Status Indicator */}
-        <div
-          className={`text-[11px] px-4 py-1.5 flex items-center justify-between gap-2 border-b border-[var(--border)]/70 transition-colors ${
-            bannerStatus === "OFFLINE"
-              ? "bg-[var(--peach-soft)] text-[var(--fg)]"
-              : bannerStatus === "SYNC_ERROR"
-              ? "bg-rose-500/10 text-rose-500"
-              : bannerStatus === "SYNC_COMPLETE"
-              ? "bg-[var(--sage-soft)] text-[var(--fg)]"
-              : "bg-[var(--bg-elevated)]/80 text-[var(--fg-muted)]"
-          }`}
-        >
-          <div className="flex items-center gap-2 min-w-0">
-            {bannerStatus === "OFFLINE" ? (
-              <CloudOff className="w-3.5 h-3.5 shrink-0" />
-            ) : bannerStatus === "SYNCING" ? (
-              <RefreshCw className="w-3.5 h-3.5 shrink-0 animate-spin text-[var(--accent)]" />
-            ) : (
-              <Cloud className="w-3.5 h-3.5 shrink-0 text-[var(--sage)]" />
-            )}
-            <span className="truncate">{statusText}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => void triggerSyncNow()}
-            disabled={bannerStatus === "OFFLINE" || bannerStatus === "SYNCING"}
-            className="shrink-0 text-[11px] font-semibold text-[var(--accent)] disabled:opacity-40 px-2 py-0.5 rounded-full hover:bg-[var(--accent-soft)] transition"
+        {/* Subtle Connection & Sync Status Indicator (only shown when offline, syncing, or just synced) */}
+        {showBanner && (
+          <div
+            className={`text-[11px] px-4 py-1.5 flex items-center justify-between gap-2 border-b border-[var(--border)]/70 transition-colors ${
+              bannerStatus === "OFFLINE"
+                ? "bg-[var(--peach-soft)] text-[var(--fg)]"
+                : bannerStatus === "SYNC_ERROR"
+                ? "bg-rose-500/10 text-rose-500"
+                : bannerStatus === "SYNC_COMPLETE"
+                ? "bg-[var(--sage-soft)] text-[var(--fg)]"
+                : "bg-[var(--bg-elevated)]/80 text-[var(--fg-muted)]"
+            }`}
           >
-            {syncSummary.pendingCount > 0 ? `Sync (${syncSummary.pendingCount})` : "Sync Now"}
-          </button>
-        </div>
+            <div className="flex items-center gap-2 min-w-0">
+              {bannerStatus === "OFFLINE" ? (
+                <CloudOff className="w-3.5 h-3.5 shrink-0" />
+              ) : bannerStatus === "SYNCING" ? (
+                <RefreshCw className="w-3.5 h-3.5 shrink-0 animate-spin text-[var(--accent)]" />
+              ) : (
+                <Cloud className="w-3.5 h-3.5 shrink-0 text-[var(--sage)]" />
+              )}
+              <span className="truncate">{statusText}</span>
+            </div>
+            {bannerStatus === "SYNC_ERROR" && (
+              <button
+                type="button"
+                onClick={() => void triggerSyncNow()}
+                className="shrink-0 text-[11px] font-semibold text-rose-500 px-2 py-0.5 rounded-full hover:bg-rose-500/10 transition"
+              >
+                Retry
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Mobile Top Utility Bar (when not on Home, or for More menu) */}
         <header className="lg:hidden sticky top-0 z-30 bg-[var(--bg)]/90 backdrop-blur-md border-b border-[var(--border)]/60 px-4 py-2.5 pt-safe flex items-center justify-between">
