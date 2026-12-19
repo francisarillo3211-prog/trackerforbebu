@@ -144,6 +144,13 @@ export interface LocalReflection extends SyncMeta {
   next_focus: string;
 }
 
+export interface LocalOpenWhenNote extends SyncMeta {
+  prompt: string;
+  message: string;
+  author: string;
+  opened_at: string | null;
+}
+
 export interface LocalUserSettings extends SyncMeta {
   email: string;
   name: string;
@@ -172,6 +179,7 @@ export type SyncCollection =
   | "calendar_events"
   | "letters"
   | "reflections"
+  | "open_when_notes"
   | "user_settings";
 
 export interface SyncQueueItem {
@@ -214,6 +222,7 @@ class BloomLocalDB extends Dexie {
   calendar_events!: Table<LocalCalendarEvent, string>;
   letters!: Table<LocalLetter, string>;
   reflections!: Table<LocalReflection, string>;
+  open_when_notes!: Table<LocalOpenWhenNote, string>;
   user_settings!: Table<LocalUserSettings, string>;
   sync_queue!: Table<SyncQueueItem, string>;
   sync_logs!: Table<SyncLogItem, string>;
@@ -239,6 +248,9 @@ class BloomLocalDB extends Dexie {
       user_settings: "id, userId, updatedAt, syncStatus",
       sync_queue: "id, userId, collection, recordId, syncStatus, updatedAt",
       sync_logs: "id, userId, timestamp",
+    });
+    this.version(2).stores({
+      open_when_notes: "id, userId, updatedAt, syncStatus, deletedAt",
     });
   }
 }

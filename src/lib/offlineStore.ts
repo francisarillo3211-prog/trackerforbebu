@@ -6,6 +6,7 @@ import {
   LocalHabitCompletion,
   LocalJournalEntry,
   LocalMoodEntry,
+  LocalOpenWhenNote,
   LocalReflection,
   LocalRoutine,
   LocalRoutineCompletion,
@@ -525,6 +526,41 @@ export async function saveLocalReflection(
     next_focus: data.next_focus,
   };
   return saveLocalRecord("reflections", record);
+}
+
+// ---------------- OPEN WHEN NOTE JAR ----------------
+export async function getLocalOpenWhenNotes(userId: string) {
+  return notDeleted(await localDb.open_when_notes.where("userId").equals(userId).toArray()).sort(
+    (a, b) => b.createdAt.localeCompare(a.createdAt)
+  );
+}
+
+export async function saveLocalOpenWhenNote(
+  userId: string,
+  data: { prompt: string; message: string; author: string }
+) {
+  const record: LocalOpenWhenNote = {
+    ...baseMeta(userId),
+    prompt: data.prompt,
+    message: data.message,
+    author: data.author,
+    opened_at: null,
+  };
+  return saveLocalRecord("open_when_notes", record);
+}
+
+export async function markOpenWhenOpened(userId: string, id: string) {
+  const existing = await localDb.open_when_notes.get(id);
+  if (!existing || existing.userId !== userId || existing.opened_at) return;
+  await saveLocalRecord("open_when_notes", {
+    ...existing,
+    ...baseMeta(userId, existing),
+    opened_at: new Date().toISOString(),
+  });
+}
+
+export async function deleteLocalOpenWhenNote(userId: string, id: string) {
+  await softDeleteLocalRecord("open_when_notes", userId, id);
 }
 
 // ---------------- DASHBOARD & INSIGHTS (100% LOCAL) ----------------

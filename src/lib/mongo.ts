@@ -79,6 +79,8 @@ export const MongoModels = {
     little_reminder: String,
     email_reminders_enabled: Number,
     reminder_time: String,
+    partner_code: String,
+    partner_pin: String,
     created_at: String,
   }),
   sessions: makeModel("BloomSession", "sessions", {
@@ -228,6 +230,12 @@ export const MongoModels = {
     gratitude: String,
     wins: String,
     next_focus: String,
+  }),
+  open_when_notes: makeModel("BloomOpenWhenNote", "open_when_notes", {
+    prompt: String,
+    message: String,
+    author: String,
+    opened_at: String,
   }),
   user_settings: makeModel("BloomUserSettings", "user_settings", {
     email: String,

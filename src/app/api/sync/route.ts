@@ -19,6 +19,7 @@ const SYNC_COLLECTIONS = [
   "calendar_events",
   "letters",
   "reflections",
+  "open_when_notes",
   "user_settings",
 ] as const;
 

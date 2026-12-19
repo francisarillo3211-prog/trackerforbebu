@@ -23,6 +23,7 @@ import {
   YAxis,
 } from "recharts";
 import { useApp } from "../AppContext";
+import { OpenWhenJarCard } from "../OpenWhenJarCard";
 import { ProgressRing } from "../ui/ProgressRing";
 import { BottomSheet } from "../ui/BottomSheet";
 import { getDailyAffirmation, getGreeting, todayISO } from "@/lib/dates";
@@ -249,6 +250,9 @@ export function DashboardView() {
           <span className="truncate max-w-full">Journal</span>
         </button>
       </div>
+
+      {/* Open When... Note Jar */}
+      <OpenWhenJarCard />
 
       {/* A Little Reminder For You */}
       {user?.little_reminder && (

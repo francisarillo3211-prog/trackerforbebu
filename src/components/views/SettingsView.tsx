@@ -6,6 +6,7 @@ import {
   CalendarDays,
   ChevronDown,
   Cloud,
+  Copy,
   Download,
   Heart,
   LogOut,
@@ -88,6 +89,10 @@ export function SettingsView() {
   const [syncLogs, setSyncLogs] = useState<SyncLogItem[]>([]);
   const [confirmClearLogs, setConfirmClearLogs] = useState(false);
   const [showAdvancedBackup, setShowAdvancedBackup] = useState(false);
+  const [partnerCode, setPartnerCode] = useState("");
+  const [hasPartnerPin, setHasPartnerPin] = useState(false);
+  const [partnerPinInput, setPartnerPinInput] = useState("");
+  const [savingPartner, setSavingPartner] = useState(false);
 
   const loadHistory = useCallback(async () => {
     if (!user?.id) return;
@@ -97,9 +102,52 @@ export function SettingsView() {
   useEffect(() => {
     const id = setTimeout(() => {
       void loadHistory();
+      fetch("/api/partner-note", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d) {
+            setPartnerCode(d.partnerCode || "");
+            setHasPartnerPin(Boolean(d.hasPin));
+          }
+        })
+        .catch(() => {});
     }, 0);
     return () => clearTimeout(id);
   }, [loadHistory, syncSummary.lastSyncedAt]);
+
+  const savePartnerSetup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (partnerPinInput.trim().length < 4) {
+      notify("Partner PIN must be 4 to 8 characters", "error");
+      return;
+    }
+    setSavingPartner(true);
+    try {
+      const res = await fetch("/api/partner-note", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pin: partnerPinInput.trim() }),
+      });
+      const d = await res.json();
+      if (res.ok) {
+        setPartnerCode(d.partnerCode);
+        setHasPartnerPin(true);
+        setPartnerPinInput("");
+        notify("Partner Surprise Link is ready!");
+      } else {
+        notify(d.error || "Could not save partner setup", "error");
+      }
+    } finally {
+      setSavingPartner(false);
+    }
+  };
+
+  const copyPartnerLink = async () => {
+    if (!partnerCode) return;
+    const url = `${window.location.origin}/partner?code=${partnerCode}`;
+    await navigator.clipboard.writeText(url);
+    notify("Partner Surprise Link copied");
+  };
 
   const saveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -276,6 +324,62 @@ export function SettingsView() {
             );
           })}
         </div>
+      </section>
+
+      {/* Partner Surprise Notes Setup */}
+      <section className="card-surface p-4 sm:p-5 space-y-3">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-sm font-semibold flex items-center gap-2">
+              <Heart className="w-4 h-4 text-[var(--accent)]" />
+              Partner Surprise Notes
+            </h2>
+            <p className="text-[11px] text-[var(--fg-muted)]">
+              Let your partner secretly drop &ldquo;Open When...&rdquo; notes into your jar
+            </p>
+          </div>
+          {hasPartnerPin && (
+            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[var(--sage-soft)] text-[var(--sage)]">
+              Active
+            </span>
+          )}
+        </div>
+
+        <form onSubmit={savePartnerSetup} className="flex gap-2">
+          <input
+            type="password"
+            value={partnerPinInput}
+            onChange={(e) => setPartnerPinInput(e.target.value)}
+            placeholder={hasPartnerPin ? "Enter new PIN to update" : "Set 4-8 digit Partner PIN"}
+            className="flex-1 min-h-[42px] px-3.5 rounded-2xl border border-[var(--border)] bg-[var(--bg)] text-xs"
+          />
+          <button
+            type="submit"
+            disabled={savingPartner}
+            className="min-h-[42px] px-4 rounded-2xl bg-[var(--accent)] text-white text-xs font-semibold shrink-0 disabled:opacity-50"
+          >
+            {savingPartner ? "Saving..." : hasPartnerPin ? "Update PIN" : "Enable"}
+          </button>
+        </form>
+
+        {partnerCode && (
+          <div className="p-3 rounded-2xl bg-[var(--bg)] border border-[var(--border)] flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-[11px] text-[var(--fg-muted)]">Bookmark this on your partner&apos;s phone:</p>
+              <p className="text-xs font-medium truncate">
+                {typeof window !== "undefined" ? `${window.location.origin}/partner?code=${partnerCode}` : `/partner?code=${partnerCode}`}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void copyPartnerLink()}
+              className="min-h-[38px] px-3 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] text-xs font-semibold flex items-center gap-1 shrink-0"
+            >
+              <Copy className="w-3.5 h-3.5" />
+              <span>Copy</span>
+            </button>
+          </div>
+        )}
       </section>
 
       {/* Backup & Advanced (Collapsed by default for a clean experience) */}
