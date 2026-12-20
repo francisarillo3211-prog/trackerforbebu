@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { todayISO } from "@/lib/dates";
+import { addDaysISO, todayISO } from "@/lib/dates";
 import { getDb } from "@/lib/db";
 import { connectMongo, isMongoConfigured, MongoModels } from "@/lib/mongo";
 
@@ -56,8 +56,37 @@ const PRIORITY_RANK: Record<string, number> = {
   low: 2,
 };
 
-function isValidIsoDate(val: string | null): val is string {
+function isValidIsoDate(val: string | null | undefined): val is string {
   return Boolean(val && /^\d{4}-\d{2}-\d{2}$/.test(val));
+}
+
+function nextRecurringDate(baseDate: string, recurring: string): string {
+  const ref = isValidIsoDate(baseDate) ? baseDate : todayISO();
+  if (recurring === "daily") return addDaysISO(ref, 1);
+  if (recurring === "weekly") return addDaysISO(ref, 7);
+  if (recurring === "monthly") {
+    const [y, m, d] = ref.split("-").map(Number);
+    const next = new Date(y, m, d);
+    return `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}-${String(
+      next.getDate()
+    ).padStart(2, "0")}`;
+  }
+  return ref;
+}
+
+async function resolveUserIdByToken(token: string): Promise<string | null> {
+  if (isMongoConfigured()) {
+    await connectMongo();
+    const u = (await MongoModels.users
+      .findOne({ widget_token: token })
+      .lean()) as { id: string } | null;
+    return u?.id || null;
+  }
+  const db = getDb();
+  const row = db
+    .prepare("SELECT user_id FROM widget_tokens WHERE token = ?")
+    .get(token) as { user_id: string } | undefined;
+  return row?.user_id || null;
 }
 
 function getTokenFromRequest(req: NextRequest): string {
@@ -180,7 +209,7 @@ export async function GET(req: NextRequest) {
     // Normalize and filter tasks
     const activeTasks = tasks.filter((t) => Number(t.completed || 0) === 0);
     const dueTodayTasks = tasks.filter(
-      (t) => t.due_date === today || t.recurring === "daily"
+      (t) => t.due_date === today || (t.recurring === "daily" && (!t.due_date || t.due_date <= today))
     );
     const doneTodayTasks = dueTodayTasks.filter((t) => Number(t.completed || 0) === 1);
     const overdueTasks = activeTasks.filter(
@@ -204,11 +233,11 @@ export async function GET(req: NextRequest) {
     for (const t of tasks) {
       const isCompleted = Number(t.completed || 0) === 1;
       const isDueToday = t.due_date === today;
-      const isDaily = t.recurring === "daily";
+      const isDailyForToday = t.recurring === "daily" && (!t.due_date || t.due_date <= today);
       const isOverdue = !isCompleted && Boolean(t.due_date) && (t.due_date as string) < today;
       const completedToday = isCompleted && String(t.completed_at || "").startsWith(today);
 
-      if (isDueToday || isDaily || isOverdue || completedToday) {
+      if (isDueToday || isDailyForToday || isOverdue || completedToday) {
         primaryTasks.push(t);
       }
     }
@@ -287,6 +316,234 @@ export async function GET(req: NextRequest) {
     console.error("Widget tasks API error:", err);
     return NextResponse.json(
       { error: "Could not load widget tasks." },
+      { status: 500, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+}
+
+export async function POST(req: NextRequest) {
+  const token = getTokenFromRequest(req);
+  if (!token) {
+    return NextResponse.json(
+      { error: "Missing widget token." },
+      { status: 401, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+
+  try {
+    const userId = await resolveUserIdByToken(token);
+    if (!userId) {
+      return NextResponse.json(
+        { error: "Invalid widget token." },
+        { status: 401, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
+    const body = (await req.json()) as {
+      action?: string;
+      taskId?: string;
+      title?: string;
+      priority?: string;
+      recurring?: string;
+      date?: string;
+    };
+
+    const action = body.action || "";
+    const today = isValidIsoDate(body.date) ? body.date : todayISO();
+    const now = new Date().toISOString();
+
+    if (action === "toggle") {
+      const taskId = String(body.taskId || "").trim();
+      if (!taskId) {
+        return NextResponse.json(
+          { error: "taskId is required." },
+          { status: 400, headers: { "Cache-Control": "no-store" } }
+        );
+      }
+
+      if (isMongoConfigured()) {
+        await connectMongo();
+        const existing = (await MongoModels.tasks
+          .findOne({ userId, id: taskId, deletedAt: null })
+          .lean()) as (RawTask & { version?: number }) | null;
+
+        if (!existing) {
+          return NextResponse.json(
+            { error: "Task not found." },
+            { status: 404, headers: { "Cache-Control": "no-store" } }
+          );
+        }
+
+        const wasCompleted = Number(existing.completed || 0) === 1;
+        const nextCompleted = wasCompleted ? 0 : 1;
+        const completedAt = nextCompleted === 1 ? now : "";
+        const nextVersion = Number(existing.version || 1) + 1;
+
+        await MongoModels.tasks.updateOne(
+          { userId, id: taskId },
+          {
+            $set: {
+              completed: nextCompleted,
+              completed_at: completedAt,
+              updatedAt: now,
+              version: nextVersion,
+              syncStatus: "SYNCED",
+            },
+          }
+        );
+
+        const recurring = existing.recurring || "none";
+        if (nextCompleted === 1 && !wasCompleted && recurring !== "none") {
+          const nextDate = nextRecurringDate(existing.due_date || today, recurring);
+          await MongoModels.tasks.create({
+            id: crypto.randomUUID(),
+            userId,
+            createdAt: now,
+            updatedAt: now,
+            version: 1,
+            deletedAt: null,
+            syncStatus: "SYNCED",
+            title: existing.title || "Untitled task",
+            notes: existing.notes || "",
+            priority: existing.priority || "medium",
+            category: existing.category || "Personal",
+            due_date: nextDate,
+            due_time: existing.due_time || "",
+            recurring,
+            completed: 0,
+            completed_at: "",
+          });
+        }
+
+        return NextResponse.json(
+          { ok: true, completed: nextCompleted === 1 },
+          { headers: { "Cache-Control": "no-store" } }
+        );
+      }
+
+      // SQLite fallback (sync_store)
+      const db = getDb();
+      const row = db
+        .prepare("SELECT payload FROM sync_store WHERE user_id = ? AND collection = 'tasks' AND id = ?")
+        .get(userId, taskId) as { payload: string } | undefined;
+
+      if (!row) {
+        return NextResponse.json(
+          { error: "Task not found." },
+          { status: 404, headers: { "Cache-Control": "no-store" } }
+        );
+      }
+
+      const existing = JSON.parse(row.payload) as RawTask & { version?: number };
+      const wasCompleted = Number(existing.completed || 0) === 1;
+      const nextCompleted = wasCompleted ? 0 : 1;
+      const nextVersion = Number(existing.version || 1) + 1;
+      const updated = {
+        ...existing,
+        completed: nextCompleted,
+        completed_at: nextCompleted === 1 ? now : "",
+        updatedAt: now,
+        version: nextVersion,
+        syncStatus: "SYNCED",
+      };
+
+      db.prepare(
+        "UPDATE sync_store SET updated_at = ?, version = ?, payload = ? WHERE user_id = ? AND collection = 'tasks' AND id = ?"
+      ).run(now, nextVersion, JSON.stringify(updated), userId, taskId);
+
+      const recurring = existing.recurring || "none";
+      if (nextCompleted === 1 && !wasCompleted && recurring !== "none") {
+        const nextId = crypto.randomUUID();
+        const nextTask = {
+          id: nextId,
+          userId,
+          createdAt: now,
+          updatedAt: now,
+          version: 1,
+          deletedAt: null,
+          syncStatus: "SYNCED",
+          title: existing.title || "Untitled task",
+          notes: existing.notes || "",
+          priority: existing.priority || "medium",
+          category: existing.category || "Personal",
+          due_date: nextRecurringDate(existing.due_date || today, recurring),
+          due_time: existing.due_time || "",
+          recurring,
+          completed: 0,
+          completed_at: "",
+        };
+        db.prepare(
+          `INSERT INTO sync_store (collection, id, user_id, updated_at, version, deleted_at, payload)
+           VALUES ('tasks', ?, ?, ?, 1, NULL, ?)`
+        ).run(nextId, userId, now, JSON.stringify(nextTask));
+      }
+
+      return NextResponse.json(
+        { ok: true, completed: nextCompleted === 1 },
+        { headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
+    if (action === "add") {
+      const title = String(body.title || "").trim();
+      if (!title) {
+        return NextResponse.json(
+          { error: "Task title is required." },
+          { status: 400, headers: { "Cache-Control": "no-store" } }
+        );
+      }
+
+      const priority = ["low", "medium", "high"].includes(String(body.priority))
+        ? String(body.priority)
+        : "medium";
+      const recurring = ["none", "daily", "weekly", "monthly"].includes(String(body.recurring))
+        ? String(body.recurring)
+        : "none";
+      const id = crypto.randomUUID();
+      const newTask = {
+        id,
+        userId,
+        createdAt: now,
+        updatedAt: now,
+        version: 1,
+        deletedAt: null,
+        syncStatus: "SYNCED",
+        title,
+        notes: "",
+        priority,
+        category: "Personal",
+        due_date: today,
+        due_time: "",
+        recurring,
+        completed: 0,
+        completed_at: "",
+      };
+
+      if (isMongoConfigured()) {
+        await connectMongo();
+        await MongoModels.tasks.create(newTask);
+      } else {
+        const db = getDb();
+        db.prepare(
+          `INSERT INTO sync_store (collection, id, user_id, updated_at, version, deleted_at, payload)
+           VALUES ('tasks', ?, ?, ?, 1, NULL, ?)`
+        ).run(id, userId, now, JSON.stringify(newTask));
+      }
+
+      return NextResponse.json(
+        { ok: true, id },
+        { status: 201, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
+    return NextResponse.json(
+      { error: "Unsupported action." },
+      { status: 400, headers: { "Cache-Control": "no-store" } }
+    );
+  } catch (err) {
+    console.error("Widget tasks POST error:", err);
+    return NextResponse.json(
+      { error: "Could not update widget task." },
       { status: 500, headers: { "Cache-Control": "no-store" } }
     );
   }

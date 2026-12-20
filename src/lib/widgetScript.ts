@@ -1,8 +1,10 @@
 export function generateScriptableWidgetCode(baseUrl: string, token: string): string {
   const cleanBase = baseUrl.replace(/\/+$/, "");
-  return `// Bloom Daily Tasks — iPhone Widget for Scriptable
-// Paste this entire script into the free Scriptable app on iPhone,
-// then add a Small, Medium, or Large Scriptable widget to your Home Screen.
+  return `// Bloom Daily Tasks — Interactive iPhone Widget for Scriptable
+// 1. Paste this entire script into the free Scriptable app on iPhone and name it "Bloom Tasks".
+// 2. Add a Small, Medium, or Large Scriptable widget to your Home Screen.
+// 3. Edit Widget -> Script: "Bloom Tasks" -> When Interacting: "Run Script".
+//    Tapping the widget opens an instant checklist that syncs with Bloom and updates the widget right away!
 
 const BASE_URL = ${JSON.stringify(cleanBase)};
 const WIDGET_TOKEN = ${JSON.stringify(token)};
@@ -63,6 +65,16 @@ async function loadData() {
   }
 }
 
+async function postTaskAction(payload) {
+  const url = \`\${BASE_URL}/api/widget/tasks?token=\${encodeURIComponent(WIDGET_TOKEN)}\`;
+  const req = new Request(url);
+  req.method = "POST";
+  req.headers = { "Content-Type": "application/json" };
+  req.body = JSON.stringify({ ...payload, date: localTodayISO() });
+  req.timeoutInterval = 12;
+  return await req.loadJSON();
+}
+
 function drawProgressBar(pct, accentHex, trackHex, width, height) {
   const ctx = new DrawContext();
   ctx.size = new Size(width, height);
@@ -87,11 +99,10 @@ function drawProgressBar(pct, accentHex, trackHex, width, height) {
   return ctx.getImage();
 }
 
-async function createWidget() {
+async function createWidget(preloaded) {
   const family = config.widgetFamily || "medium";
-  const { data, offline, error } = await loadData();
+  const { data, offline, error } = preloaded || (await loadData());
   const w = new ListWidget();
-  w.url = \`\${BASE_URL}/?tab=tasks\`;
 
   if (!data) {
     w.backgroundColor = Color.dynamic(new Color("#FDF6F7"), new Color("#1F1A1C"));
@@ -100,7 +111,7 @@ async function createWidget() {
     title.font = Font.boldSystemFont(14);
     title.textColor = new Color("#D48C98");
     w.addSpacer(6);
-    const msg = w.addText(error || "Could not connect. Tap to open Bloom.");
+    const msg = w.addText(error || "Could not connect. Tap to retry.");
     msg.font = Font.systemFont(11);
     msg.textColor = Color.gray();
     return w;
@@ -191,7 +202,7 @@ async function createWidget() {
     const empty = w.addText("All caught up for today!");
     empty.font = Font.semiboldSystemFont(13);
     empty.textColor = accent;
-    const sub = w.addText("Tap to add a new task in Bloom.");
+    const sub = w.addText("Tap widget to add a new task.");
     sub.font = Font.systemFont(11);
     sub.textColor = muted;
     w.addSpacer();
@@ -272,11 +283,116 @@ async function createWidget() {
   return w;
 }
 
-const widget = await createWidget();
+// Interactive tap-to-check-off view when tapping the widget ("Run Script" mode)
+async function presentInteractiveChecklist() {
+  const table = new UITable();
+  table.showSeparators = true;
+  let latestResult = await loadData();
+
+  async function renderTable() {
+    table.removeAllRows();
+    const data = latestResult.data;
+
+    const header = new UITableRow();
+    header.isHeader = true;
+    header.height = 56;
+    const pct = data ? Number(data.dailyProgressPct || 0) : 0;
+    const hCell = header.addText(
+      \`Daily Tasks · \${pct}% today\`,
+      \`\${formatShortDate()} · Tap any task to check it off\`
+    );
+    hCell.titleFont = Font.boldSystemFont(17);
+    hCell.subtitleFont = Font.systemFont(12);
+    table.addRow(header);
+
+    // Quick-add row
+    const addRow = new UITableRow();
+    addRow.height = 48;
+    addRow.dismissOnSelect = false;
+    const addCell = addRow.addText("+ Add New Task", "Saves to Bloom & updates widget");
+    addCell.titleColor = new Color("#D48C98");
+    addCell.titleFont = Font.semiboldSystemFont(15);
+    addRow.onSelect = async () => {
+      const alert = new Alert();
+      alert.title = "New Daily Task";
+      alert.addTextField("Task title...");
+      alert.addAction("Add for Today");
+      alert.addAction("Add as Daily Recurring");
+      alert.addCancelAction("Cancel");
+      const idx = await alert.presentAlert();
+      const title = (alert.textFieldValue(0) || "").trim();
+      if (idx === -1 || !title) return;
+      await postTaskAction({
+        action: "add",
+        title,
+        recurring: idx === 1 ? "daily" : "none",
+      });
+      latestResult = await loadData();
+      await renderTable();
+    };
+    table.addRow(addRow);
+
+    const tasks = data && Array.isArray(data.tasks) ? data.tasks : [];
+    if (tasks.length === 0) {
+      const emptyRow = new UITableRow();
+      emptyRow.height = 52;
+      emptyRow.addText("All caught up for today!", "Tap '+ Add New Task' above to add one.");
+      table.addRow(emptyRow);
+    } else {
+      for (const t of tasks) {
+        const row = new UITableRow();
+        row.height = 54;
+        row.dismissOnSelect = false;
+        const meta = [];
+        if (t.isOverdue) meta.push("Overdue");
+        if (t.dueTime) meta.push(formatTime12h(t.dueTime));
+        if (t.recurring && t.recurring !== "none") meta.push(t.recurring);
+        meta.push(t.priority);
+
+        const cell = row.addText(
+          \`\${t.completed ? "✓" : "○"}  \${t.title}\`,
+          meta.join(" · ")
+        );
+        cell.titleFont = t.completed ? Font.systemFont(15) : Font.mediumSystemFont(15);
+        cell.titleColor = t.completed ? Color.gray() : Color.dynamic(Color.black(), Color.white());
+        cell.subtitleColor = t.isOverdue ? new Color("#E06C75") : Color.gray();
+
+        row.onSelect = async () => {
+          await postTaskAction({ action: "toggle", taskId: t.id });
+          latestResult = await loadData();
+          await renderTable();
+        };
+        table.addRow(row);
+      }
+    }
+
+    // Open full Bloom web app row
+    const openRow = new UITableRow();
+    openRow.height = 46;
+    const openCell = openRow.addText("Open Full Bloom App", "Opens Tasks in Safari");
+    openCell.titleColor = Color.gray();
+    openCell.titleFont = Font.systemFont(13);
+    openRow.onSelect = () => {
+      Safari.open(\`\${BASE_URL}/?tab=tasks\`);
+    };
+    table.addRow(openRow);
+
+    table.reload();
+  }
+
+  await renderTable();
+  await table.present(false);
+
+  // Push fresh state to Home Screen widget immediately on close
+  const refreshedWidget = await createWidget(latestResult);
+  Script.setWidget(refreshedWidget);
+}
+
 if (config.runsInWidget) {
+  const widget = await createWidget();
   Script.setWidget(widget);
 } else {
-  await widget.presentMedium();
+  await presentInteractiveChecklist();
 }
 Script.complete();
 `;

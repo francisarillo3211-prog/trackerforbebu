@@ -532,7 +532,7 @@ export function SettingsView() {
                   Long-press your iPhone Home Screen → tap <strong>+</strong> → search <strong>Scriptable</strong> → add a Small, Medium, or Large widget.
                 </li>
                 <li>
-                  Tap the widget → choose <strong>Bloom Tasks</strong> as the Script. Tapping it later opens your Tasks tab directly!
+                  Long-press the widget → <strong>Edit Widget</strong> → set <strong>Script</strong> to <strong>Bloom Tasks</strong> and <strong>When Interacting</strong> to <strong>Run Script</strong>. Tapping the widget now lets you check off or add tasks and updates the widget immediately!
                 </li>
               </ol>
             )}
