@@ -266,32 +266,62 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const firedKey = "bloom_fired_reminders_v1";
       const fired = new Set<string>(JSON.parse(localStorage.getItem(firedKey) || "[]"));
 
-      const [events, habits] = await Promise.all([
+      const [events, habits, tasks] = await Promise.all([
         localDb.calendar_events.where("userId").equals(user.id).toArray(),
         localDb.habits.where("userId").equals(user.id).toArray(),
+        localDb.tasks.where("userId").equals(user.id).toArray(),
       ]);
 
       const fire = (key: string, title: string, body: string) => {
         if (fired.has(key)) return;
         fired.add(key);
-        localStorage.setItem(firedKey, JSON.stringify(Array.from(fired).slice(-100)));
+        localStorage.setItem(firedKey, JSON.stringify(Array.from(fired).slice(-150)));
         notify(`${title}: ${body}`);
         if (typeof Notification !== "undefined" && Notification.permission === "granted") {
-          new Notification(title, { body, icon: "/icons/icon-192.png" });
+          if ("serviceWorker" in navigator) {
+            navigator.serviceWorker.ready
+              .then((reg) =>
+                reg.showNotification(title, {
+                  body,
+                  icon: "/icons/icon-192.png",
+                  badge: "/icons/icon-192.png",
+                  tag: key,
+                })
+              )
+              .catch(() => {
+                new Notification(title, { body, icon: "/icons/icon-192.png" });
+              });
+          } else {
+            new Notification(title, { body, icon: "/icons/icon-192.png" });
+          }
         }
       };
 
       for (const ev of events) {
-        if (!ev.deletedAt && ev.date === today && ev.time === hhmm) {
+        if (!ev.deletedAt && ev.date === today && (!ev.time || hhmm >= ev.time)) {
           fire(`ev:${ev.id}:${today}`, "Bloom Calendar Reminder", ev.title);
         }
       }
       for (const hb of habits) {
-        if (!hb.deletedAt && hb.reminder_time === hhmm) {
+        if (!hb.deletedAt && hb.reminder_time && hhmm >= hb.reminder_time) {
           fire(`hb:${hb.id}:${today}`, "Bloom Habit Reminder", hb.title);
         }
       }
+      for (const tk of tasks) {
+        if (
+          !tk.deletedAt &&
+          tk.completed === 0 &&
+          tk.due_date === today &&
+          (!tk.due_time || hhmm >= tk.due_time)
+        ) {
+          fire(`tk:${tk.id}:${today}`, "Bloom Task Due Today", tk.title);
+        }
+      }
     };
+
+    const startupRem = setTimeout(() => {
+      void checkReminders();
+    }, 1500);
 
     const remInterval = setInterval(() => {
       void checkReminders();
@@ -299,6 +329,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       clearTimeout(id);
+      clearTimeout(startupRem);
       clearInterval(remInterval);
     };
   }, [user?.id, runSync, notify]);

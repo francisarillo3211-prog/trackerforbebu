@@ -354,18 +354,27 @@ export function TasksView() {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-[var(--fg-muted)] mb-1">Repeat</label>
-              <select
-                value={recurring}
-                onChange={(e) => setRecurring(e.target.value as typeof recurring)}
+              <label className="block text-xs font-medium text-[var(--fg-muted)] mb-1">Due Time (optional)</label>
+              <input
+                type="time"
+                value={dueTime}
+                onChange={(e) => setDueTime(e.target.value)}
                 className="w-full min-h-[46px] px-3 rounded-2xl border border-[var(--border)] bg-[var(--bg)] text-sm"
-              >
-                <option value="none">One-time</option>
-                <option value="daily">Daily</option>
-                <option value="weekly">Weekly</option>
-                <option value="monthly">Monthly</option>
-              </select>
+              />
             </div>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-[var(--fg-muted)] mb-1">Repeat</label>
+            <select
+              value={recurring}
+              onChange={(e) => setRecurring(e.target.value as typeof recurring)}
+              className="w-full min-h-[46px] px-3 rounded-2xl border border-[var(--border)] bg-[var(--bg)] text-sm"
+            >
+              <option value="none">One-time</option>
+              <option value="daily">Daily</option>
+              <option value="weekly">Weekly</option>
+              <option value="monthly">Monthly</option>
+            </select>
           </div>
           <button
             type="submit"
