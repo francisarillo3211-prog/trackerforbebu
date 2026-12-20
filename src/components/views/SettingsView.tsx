@@ -26,6 +26,7 @@ import { NavSection, useApp } from "../AppContext";
 import { generateId } from "@/lib/ids";
 import { localDb, SyncCollection, SyncLogItem, saveLocalRecord } from "@/lib/localDb";
 import { clearSyncHistory, getSyncHistory } from "@/lib/syncEngine";
+import { generateScriptableWidgetCode } from "@/lib/widgetScript";
 import { ConfirmSheet } from "../ui/ConfirmSheet";
 
 const THEMES = [
@@ -94,6 +95,9 @@ export function SettingsView() {
   const [hasPartnerPin, setHasPartnerPin] = useState(false);
   const [partnerPinInput, setPartnerPinInput] = useState("");
   const [savingPartner, setSavingPartner] = useState(false);
+  const [widgetToken, setWidgetToken] = useState("");
+  const [savingWidget, setSavingWidget] = useState(false);
+  const [showWidgetSteps, setShowWidgetSteps] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -114,6 +118,14 @@ export function SettingsView() {
           if (d) {
             setPartnerCode(d.partnerCode || "");
             setHasPartnerPin(Boolean(d.hasPin));
+          }
+        })
+        .catch(() => {});
+      fetch("/api/widget/token", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d && typeof d.token === "string") {
+            setWidgetToken(d.token);
           }
         })
         .catch(() => {});
@@ -153,6 +165,56 @@ export function SettingsView() {
     const url = `${window.location.origin}/partner?code=${partnerCode}`;
     await navigator.clipboard.writeText(url);
     notify("Partner Surprise Link copied");
+  };
+
+  const generateWidgetToken = async () => {
+    setSavingWidget(true);
+    try {
+      const res = await fetch("/api/widget/token", { method: "POST" });
+      const d = await res.json();
+      if (res.ok && d.token) {
+        setWidgetToken(d.token);
+        setShowWidgetSteps(true);
+        notify("iPhone Widget script is ready!");
+      } else {
+        notify(d.error || "Could not generate widget token", "error");
+      }
+    } catch {
+      notify("Unable to reach server", "error");
+    } finally {
+      setSavingWidget(false);
+    }
+  };
+
+  const revokeWidgetToken = async () => {
+    setSavingWidget(true);
+    try {
+      const res = await fetch("/api/widget/token", { method: "DELETE" });
+      if (res.ok) {
+        setWidgetToken("");
+        notify("Widget link revoked");
+      } else {
+        notify("Could not revoke widget link", "error");
+      }
+    } catch {
+      notify("Unable to reach server", "error");
+    } finally {
+      setSavingWidget(false);
+    }
+  };
+
+  const copyScriptableCode = async () => {
+    if (!widgetToken || typeof window === "undefined") return;
+    const code = generateScriptableWidgetCode(window.location.origin, widgetToken);
+    await navigator.clipboard.writeText(code);
+    notify("Scriptable widget code copied!");
+  };
+
+  const copyWidgetApiUrl = async () => {
+    if (!widgetToken || typeof window === "undefined") return;
+    const url = `${window.location.origin}/api/widget/tasks?token=${widgetToken}`;
+    await navigator.clipboard.writeText(url);
+    notify("Widget API URL copied");
   };
 
   const saveProfile = async (e: React.FormEvent) => {
@@ -394,6 +456,107 @@ export function SettingsView() {
             );
           })}
         </div>
+      </section>
+
+      {/* iPhone Home Screen Widget Setup */}
+      <section className="card-surface p-4 sm:p-5 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-semibold flex items-center gap-2">
+              <Smartphone className="w-4 h-4 text-[var(--accent)]" />
+              iPhone Daily Tasks Widget
+            </h2>
+            <p className="text-[11px] text-[var(--fg-muted)]">
+              Show today&apos;s tasks &amp; daily progress right on your iPhone Home or Lock Screen
+            </p>
+          </div>
+          {widgetToken && (
+            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[var(--sage-soft)] text-[var(--sage)] shrink-0">
+              Connected
+            </span>
+          )}
+        </div>
+
+        {!widgetToken ? (
+          <button
+            type="button"
+            disabled={savingWidget}
+            onClick={() => void generateWidgetToken()}
+            className="w-full min-h-[44px] px-4 rounded-2xl bg-[var(--accent)] text-white text-xs font-semibold disabled:opacity-50"
+          >
+            {savingWidget ? "Generating..." : "Enable iPhone Widget"}
+          </button>
+        ) : (
+          <div className="space-y-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => void copyScriptableCode()}
+                className="min-h-[44px] px-4 rounded-2xl bg-[var(--accent)] text-white text-xs font-semibold flex items-center justify-center gap-1.5"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                <span>Copy Scriptable Code</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void copyWidgetApiUrl()}
+                className="min-h-[44px] px-4 rounded-2xl border border-[var(--border)] bg-[var(--bg)] text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-[var(--bg-soft)]"
+              >
+                <Copy className="w-3.5 h-3.5 text-[var(--accent)]" />
+                <span>Copy Widget API URL</span>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowWidgetSteps((v) => !v)}
+              className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-[var(--bg)] border border-[var(--border)] text-xs font-medium"
+            >
+              <span>How to add to your iPhone</span>
+              <ChevronDown
+                className={`w-4 h-4 text-[var(--fg-muted)] transition-transform ${
+                  showWidgetSteps ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+
+            {showWidgetSteps && (
+              <ol className="p-3.5 rounded-2xl bg-[var(--bg)] border border-[var(--border)] text-xs text-[var(--fg-muted)] space-y-1.5 list-decimal list-inside leading-relaxed">
+                <li>
+                  Install the free <strong>Scriptable</strong> app from the iPhone App Store.
+                </li>
+                <li>
+                  Tap <strong>Copy Scriptable Code</strong> above, open Scriptable, tap <strong>+</strong>, paste the code, and name it <strong>Bloom Tasks</strong>.
+                </li>
+                <li>
+                  Long-press your iPhone Home Screen → tap <strong>+</strong> → search <strong>Scriptable</strong> → add a Small, Medium, or Large widget.
+                </li>
+                <li>
+                  Tap the widget → choose <strong>Bloom Tasks</strong> as the Script. Tapping it later opens your Tasks tab directly!
+                </li>
+              </ol>
+            )}
+
+            <div className="flex flex-wrap gap-2 pt-1">
+              <button
+                type="button"
+                disabled={savingWidget}
+                onClick={() => void generateWidgetToken()}
+                className="min-h-[36px] px-3 rounded-xl bg-[var(--bg-soft)] text-[11px] font-medium disabled:opacity-50"
+              >
+                Regenerate Token
+              </button>
+              <button
+                type="button"
+                disabled={savingWidget}
+                onClick={() => void revokeWidgetToken()}
+                className="min-h-[36px] px-3 rounded-xl bg-rose-500/10 text-rose-500 text-[11px] font-medium disabled:opacity-50"
+              >
+                Disconnect Widget
+              </button>
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Partner Surprise Notes Setup */}

@@ -69,6 +69,20 @@ interface AppContextValue {
 
 const AppContext = createContext<AppContextValue | null>(null);
 const CACHED_USER_KEY = "bloom_cached_user_v1";
+const VALID_SECTIONS: NavSection[] = [
+  "home",
+  "habits",
+  "routine",
+  "tasks",
+  "wellness",
+  "mood",
+  "goals",
+  "journal",
+  "finance",
+  "calendar",
+  "insights",
+  "settings",
+];
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserData | null>(null);
@@ -174,6 +188,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const id = setTimeout(() => {
+      if (typeof window !== "undefined") {
+        const tab = new URLSearchParams(window.location.search).get("tab") as NavSection | null;
+        if (tab && VALID_SECTIONS.includes(tab)) {
+          setActiveSection(tab);
+        }
+      }
       void refreshUser();
     }, 0);
     return () => clearTimeout(id);

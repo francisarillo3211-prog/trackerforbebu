@@ -271,6 +271,13 @@ function initDb(): DatabaseSync {
       used INTEGER DEFAULT 0,
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     );
+
+    CREATE TABLE IF NOT EXISTS widget_tokens (
+      token TEXT PRIMARY KEY,
+      user_id TEXT UNIQUE NOT NULL,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
   `);
 
   return db;

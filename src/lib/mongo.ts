@@ -81,6 +81,7 @@ export const MongoModels = {
     reminder_time: String,
     partner_code: String,
     partner_pin: String,
+    widget_token: { type: String, index: true, sparse: true },
     created_at: String,
   }),
   sessions: makeModel("BloomSession", "sessions", {
