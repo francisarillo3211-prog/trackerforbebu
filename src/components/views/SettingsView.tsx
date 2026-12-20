@@ -9,6 +9,7 @@ import {
   Copy,
   Download,
   Heart,
+  Lock,
   LogOut,
   Mail,
   Moon,
@@ -93,6 +94,11 @@ export function SettingsView() {
   const [hasPartnerPin, setHasPartnerPin] = useState(false);
   const [partnerPinInput, setPartnerPinInput] = useState("");
   const [savingPartner, setSavingPartner] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [passwordError, setPasswordError] = useState("");
 
   const loadHistory = useCallback(async () => {
     if (!user?.id) return;
@@ -316,6 +322,40 @@ export function SettingsView() {
     localStorage.removeItem("bloom_cached_user_v1");
     await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
     await refreshUser();
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPasswordError("");
+    if (newPassword.length < 6) {
+      setPasswordError("New password must be at least 6 characters.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordError("New passwords do not match.");
+      return;
+    }
+    setChangingPassword(true);
+    try {
+      const res = await fetch("/api/auth/change-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setPasswordError(data.error || "Could not update password.");
+      } else {
+        setCurrentPassword("");
+        setNewPassword("");
+        setConfirmPassword("");
+        notify("Password updated");
+      }
+    } catch {
+      setPasswordError("Unable to connect. Please try again when online.");
+    } finally {
+      setChangingPassword(false);
+    }
   };
 
   const syncLabelMap: Record<string, string> = {
@@ -669,6 +709,54 @@ export function SettingsView() {
           <strong>Enable Device Notifications</strong> to receive lock-screen alerts.
         </p>
       </section>
+
+      {/* Change Password */}
+      <form onSubmit={handleChangePassword} className="card-surface p-4 sm:p-5 space-y-3">
+        <h2 className="text-sm font-semibold flex items-center gap-2">
+          <Lock className="w-4 h-4 text-[var(--accent)]" />
+          Change Password
+        </h2>
+        <input
+          type="password"
+          required
+          value={currentPassword}
+          onChange={(e) => setCurrentPassword(e.target.value)}
+          placeholder="Current password"
+          className="w-full min-h-[44px] px-4 rounded-2xl border border-[var(--border)] bg-[var(--bg)] text-sm"
+        />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <input
+            type="password"
+            required
+            minLength={6}
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            placeholder="New password (6+ chars)"
+            className="w-full min-h-[44px] px-4 rounded-2xl border border-[var(--border)] bg-[var(--bg)] text-sm"
+          />
+          <input
+            type="password"
+            required
+            minLength={6}
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            placeholder="Confirm new password"
+            className="w-full min-h-[44px] px-4 rounded-2xl border border-[var(--border)] bg-[var(--bg)] text-sm"
+          />
+        </div>
+        {passwordError && (
+          <p className="text-xs text-rose-500 bg-rose-500/10 px-3 py-2 rounded-xl">
+            {passwordError}
+          </p>
+        )}
+        <button
+          type="submit"
+          disabled={changingPassword}
+          className="w-full min-h-[44px] rounded-2xl bg-[var(--bg-soft)] text-sm font-semibold hover:opacity-90 disabled:opacity-50 transition"
+        >
+          {changingPassword ? "Updating..." : "Update Password"}
+        </button>
+      </form>
 
       <button
         type="button"
