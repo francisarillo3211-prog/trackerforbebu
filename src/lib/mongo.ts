@@ -241,6 +241,13 @@ export const MongoModels = {
     endpoint: String,
     keys: Schema.Types.Mixed,
   }),
+  password_resets: makeModel("BloomPasswordReset", "password_resets", {
+    email: { type: String, index: true },
+    token_hash: String,
+    code_hash: String,
+    expires_at: String,
+    used: { type: Boolean, default: false },
+  }),
   user_settings: makeModel("BloomUserSettings", "user_settings", {
     email: String,
     name: String,
