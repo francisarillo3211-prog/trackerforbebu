@@ -432,7 +432,14 @@ export function HabitsView() {
                 <button
                   key={s}
                   type="button"
-                  onClick={() => setScheduleType(s)}
+                  onClick={() => {
+                    setScheduleType(s);
+                    if (s === "daily") {
+                      setScheduleDays([0, 1, 2, 3, 4, 5, 6]);
+                    } else if (scheduleDays.length === 7) {
+                      setScheduleDays([]);
+                    }
+                  }}
                   className={`min-h-[42px] rounded-xl text-xs font-medium capitalize border ${
                     scheduleType === s
                       ? "bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent)]"
@@ -444,28 +451,33 @@ export function HabitsView() {
               ))}
             </div>
             {scheduleType !== "daily" && (
-              <div className="flex justify-between gap-1 mt-2.5">
-                {DAY_LABELS.map((lbl, idx) => {
-                  const on = scheduleDays.includes(idx);
-                  return (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() =>
-                        setScheduleDays((prev) =>
-                          prev.includes(idx) ? prev.filter((x) => x !== idx) : [...prev, idx]
-                        )
-                      }
-                      className={`w-10 h-10 rounded-full text-xs font-semibold ${
-                        on
-                          ? "bg-[var(--accent)] text-white"
-                          : "bg-[var(--bg-soft)] text-[var(--fg-muted)]"
-                      }`}
-                    >
-                      {lbl}
-                    </button>
-                  );
-                })}
+              <div className="mt-2.5 space-y-1.5">
+                <p className="text-[11px] text-[var(--fg-muted)]">
+                  Tap the days you want this habit to appear:
+                </p>
+                <div className="flex justify-between gap-1">
+                  {DAY_LABELS.map((lbl, idx) => {
+                    const on = scheduleDays.includes(idx);
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() =>
+                          setScheduleDays((prev) =>
+                            prev.includes(idx) ? prev.filter((x) => x !== idx) : [...prev, idx]
+                          )
+                        }
+                        className={`w-10 h-10 rounded-full text-xs font-semibold ${
+                          on
+                            ? "bg-[var(--accent)] text-white"
+                            : "bg-[var(--bg-soft)] text-[var(--fg-muted)]"
+                        }`}
+                      >
+                        {lbl}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             )}
           </div>
