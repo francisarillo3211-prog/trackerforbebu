@@ -219,12 +219,12 @@ export function RoutineView() {
                         <button
                           type="button"
                           onClick={() => toggle(r.id)}
-                          className="flex-1 min-h-[40px] flex items-center gap-3 text-left min-w-0"
+                          className="tap-scale flex-1 min-h-[40px] flex items-center gap-3 text-left min-w-0"
                         >
                           <span
-                            className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 border ${
+                            className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 border transition ${
                               r.completedToday
-                                ? "bg-[var(--accent)] border-[var(--accent)] text-white"
+                                ? "bg-[var(--accent)] border-[var(--accent)] text-white animate-pop"
                                 : "border-[var(--fg-muted)]/40"
                             }`}
                           >

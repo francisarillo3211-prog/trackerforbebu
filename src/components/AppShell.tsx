@@ -240,7 +240,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 key={tab.id}
                 type="button"
                 onClick={() => go(tab.id)}
-                className={`min-h-[52px] flex flex-col items-center justify-center gap-0.5 rounded-2xl transition ${
+                className={`tap-scale min-h-[52px] flex flex-col items-center justify-center gap-0.5 rounded-2xl transition ${
                   tab.active ? "text-[var(--accent)]" : "text-[var(--fg-muted)]"
                 }`}
               >

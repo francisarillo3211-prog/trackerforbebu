@@ -85,10 +85,14 @@ export function OpenWhenJarCard() {
       <button
         type="button"
         onClick={() => setJarOpen(true)}
-        className="w-full card-surface p-4 flex items-center justify-between gap-3 text-left bg-[var(--accent-soft)]/35 hover:bg-[var(--accent-soft)]/55 transition"
+        className="tap-scale w-full card-surface p-4 flex items-center justify-between gap-3 text-left bg-[var(--accent-soft)]/35 hover:bg-[var(--accent-soft)]/55 transition"
       >
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center shrink-0">
+          <div
+            className={`w-10 h-10 rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center shrink-0 ${
+              unreadCount > 0 ? "animate-soft-glow" : ""
+            }`}
+          >
             <Mail className="w-5 h-5" />
           </div>
           <div className="min-w-0">

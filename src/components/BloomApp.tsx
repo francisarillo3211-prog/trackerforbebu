@@ -26,7 +26,7 @@ function MainRouter() {
   if (loadingUser) {
     return (
       <div className="min-h-dvh flex flex-col items-center justify-center gap-3 bg-[var(--bg)]">
-        <div className="w-12 h-12 rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center animate-pulse">
+        <div className="w-12 h-12 rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center animate-bloom-float">
           <Flower2 className="w-6 h-6" />
         </div>
         <p className="text-xs text-[var(--fg-muted)]">Preparing your sanctuary...</p>

@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { AlertCircle, Check, CheckSquare, Edit3, Plus, Repeat, Trash2 } from "lucide-react";
 import { useApp } from "../AppContext";
 import { BottomSheet } from "../ui/BottomSheet";
+import { CelebrationBurst } from "../ui/CelebrationBurst";
 import { ConfirmSheet } from "../ui/ConfirmSheet";
 import { EmptyState } from "../ui/EmptyState";
 import { todayISO } from "@/lib/dates";
@@ -33,6 +34,7 @@ export function TasksView() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editing, setEditing] = useState<TaskItem | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<TaskItem | null>(null);
+  const [burstKey, setBurstKey] = useState(0);
 
   const [title, setTitle] = useState("");
   const [notes, setNotes] = useState("");
@@ -102,7 +104,9 @@ export function TasksView() {
 
   const toggle = async (t: TaskItem) => {
     if (!user?.id) return;
-    await saveLocalTask(user.id, { id: t.id, completed: t.completed ? 0 : 1 });
+    const nextDone = t.completed ? 0 : 1;
+    await saveLocalTask(user.id, { id: t.id, completed: nextDone });
+    if (nextDone === 1) setBurstKey((k) => k + 1);
     notify(t.completed ? "Marked active" : "Task completed");
     requestSync();
     void load();
@@ -126,7 +130,8 @@ export function TasksView() {
   });
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 animate-stagger">
+      <CelebrationBurst burstKey={burstKey} intensity="small" />
       {/* Mobile Planner Switcher */}
       <div className="lg:hidden grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-[var(--bg-soft)]">
         <button
@@ -155,7 +160,7 @@ export function TasksView() {
         <button
           type="button"
           onClick={openNew}
-          className="min-h-[44px] px-4 rounded-2xl bg-[var(--accent)] text-white text-sm font-medium flex items-center gap-1.5"
+          className="tap-scale min-h-[44px] px-4 rounded-2xl bg-[var(--accent)] text-white text-sm font-medium flex items-center gap-1.5"
         >
           <Plus className="w-4 h-4" />
           <span>New Task</span>
@@ -216,12 +221,12 @@ export function TasksView() {
                 <button
                   type="button"
                   onClick={() => toggle(t)}
-                  className="flex-1 min-h-[44px] flex items-start gap-3 text-left min-w-0"
+                  className="tap-scale flex-1 min-h-[44px] flex items-start gap-3 text-left min-w-0"
                 >
                   <span
                     className={`w-6 h-6 mt-0.5 rounded-lg flex items-center justify-center shrink-0 border transition ${
                       t.completed
-                        ? "bg-[var(--accent)] border-[var(--accent)] text-white"
+                        ? "bg-[var(--accent)] border-[var(--accent)] text-white animate-pop"
                         : "border-[var(--fg-muted)]/40"
                     }`}
                   >

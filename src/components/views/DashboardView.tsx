@@ -24,6 +24,7 @@ import {
 } from "recharts";
 import { useApp } from "../AppContext";
 import { OpenWhenJarCard } from "../OpenWhenJarCard";
+import { CelebrationBurst } from "../ui/CelebrationBurst";
 import { ProgressRing } from "../ui/ProgressRing";
 import { BottomSheet } from "../ui/BottomSheet";
 import { getDailyAffirmation, getGreeting, todayISO } from "@/lib/dates";
@@ -79,6 +80,8 @@ export function DashboardView() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [remindersOpen, setRemindersOpen] = useState(false);
+  const [burstKey, setBurstKey] = useState(0);
+  const [burstIntensity, setBurstIntensity] = useState<"small" | "full">("small");
 
   const load = useCallback(async () => {
     if (!user?.id) return;
@@ -97,7 +100,11 @@ export function DashboardView() {
 
   const toggleHabit = async (habitId: string) => {
     if (!user?.id) return;
-    await toggleLocalHabit(user.id, habitId, todayISO());
+    const nowDone = await toggleLocalHabit(user.id, habitId, todayISO());
+    if (nowDone) {
+      setBurstIntensity("small");
+      setBurstKey((k) => k + 1);
+    }
     requestSync();
     void load();
   };
@@ -105,6 +112,8 @@ export function DashboardView() {
   const toggleTask = async (taskId: string) => {
     if (!user?.id) return;
     await saveLocalTask(user.id, { id: taskId, completed: 1 });
+    setBurstIntensity("small");
+    setBurstKey((k) => k + 1);
     notify("Task completed");
     requestSync();
     void load();
@@ -149,7 +158,8 @@ export function DashboardView() {
   const doneHabits = data?.habits.filter((h) => h.completedToday).length || 0;
 
   return (
-    <div className="space-y-4 sm:space-y-5">
+    <div className="space-y-4 sm:space-y-5 animate-stagger">
+      <CelebrationBurst burstKey={burstKey} intensity={burstIntensity} />
       {/* Top Greeting Header */}
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
@@ -220,7 +230,7 @@ export function DashboardView() {
         <button
           type="button"
           onClick={() => setActiveSection("habits")}
-          className="card-surface min-h-[56px] p-2.5 flex flex-col items-center justify-center gap-1 text-xs font-medium hover:bg-[var(--bg-soft)] transition"
+          className="tap-scale card-surface min-h-[56px] p-2.5 flex flex-col items-center justify-center gap-1 text-xs font-medium hover:bg-[var(--bg-soft)] transition"
         >
           <Plus className="w-4 h-4 text-[var(--accent)]" />
           <span className="truncate max-w-full">Habit</span>
@@ -228,7 +238,7 @@ export function DashboardView() {
         <button
           type="button"
           onClick={() => setActiveSection("tasks")}
-          className="card-surface min-h-[56px] p-2.5 flex flex-col items-center justify-center gap-1 text-xs font-medium hover:bg-[var(--bg-soft)] transition"
+          className="tap-scale card-surface min-h-[56px] p-2.5 flex flex-col items-center justify-center gap-1 text-xs font-medium hover:bg-[var(--bg-soft)] transition"
         >
           <Plus className="w-4 h-4 text-[var(--lavender)]" />
           <span className="truncate max-w-full">Task</span>
@@ -236,7 +246,7 @@ export function DashboardView() {
         <button
           type="button"
           onClick={() => addWater(250)}
-          className="card-surface min-h-[56px] p-2.5 flex flex-col items-center justify-center gap-1 text-xs font-medium hover:bg-[var(--bg-soft)] transition"
+          className="tap-scale card-surface min-h-[56px] p-2.5 flex flex-col items-center justify-center gap-1 text-xs font-medium hover:bg-[var(--bg-soft)] transition"
         >
           <Droplets className="w-4 h-4 text-[var(--sage)]" />
           <span className="truncate max-w-full">+250ml</span>
@@ -244,7 +254,7 @@ export function DashboardView() {
         <button
           type="button"
           onClick={() => setActiveSection("journal")}
-          className="card-surface min-h-[56px] p-2.5 flex flex-col items-center justify-center gap-1 text-xs font-medium hover:bg-[var(--bg-soft)] transition"
+          className="tap-scale card-surface min-h-[56px] p-2.5 flex flex-col items-center justify-center gap-1 text-xs font-medium hover:bg-[var(--bg-soft)] transition"
         >
           <Sparkles className="w-4 h-4 text-[var(--peach)]" />
           <span className="truncate max-w-full">Journal</span>

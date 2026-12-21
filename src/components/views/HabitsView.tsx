@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Check, CheckCircle2, Edit3, Flame, Plus, Trash2 } from "lucide-react";
 import { useApp } from "../AppContext";
 import { BottomSheet } from "../ui/BottomSheet";
+import { CelebrationBurst } from "../ui/CelebrationBurst";
 import { ConfirmSheet } from "../ui/ConfirmSheet";
 import { EmptyState } from "../ui/EmptyState";
 import { getLastNDays, isHabitScheduledForDate, todayISO } from "@/lib/dates";
@@ -47,6 +48,7 @@ export function HabitsView() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editing, setEditing] = useState<HabitItem | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<HabitItem | null>(null);
+  const [burstKey, setBurstKey] = useState(0);
 
   // Form state
   const [title, setTitle] = useState("");
@@ -142,7 +144,8 @@ export function HabitsView() {
 
   const toggleHabit = async (habitId: string) => {
     if (!user?.id) return;
-    await toggleLocalHabit(user.id, habitId, selectedDate);
+    const nowDone = await toggleLocalHabit(user.id, habitId, selectedDate);
+    if (nowDone) setBurstKey((k) => k + 1);
     requestSync();
     void load();
   };
@@ -176,7 +179,8 @@ export function HabitsView() {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 animate-stagger">
+      <CelebrationBurst burstKey={burstKey} intensity="small" />
       <div className="flex items-center justify-between gap-3">
         <div>
           <h1 className="font-editorial text-2xl sm:text-3xl font-semibold">My Habits</h1>
@@ -187,7 +191,7 @@ export function HabitsView() {
         <button
           type="button"
           onClick={openNew}
-          className="min-h-[44px] px-4 rounded-2xl bg-[var(--accent)] text-white text-sm font-medium flex items-center gap-1.5 hover:opacity-90 transition"
+          className="tap-scale min-h-[44px] px-4 rounded-2xl bg-[var(--accent)] text-white text-sm font-medium flex items-center gap-1.5 hover:opacity-90 transition"
         >
           <Plus className="w-4 h-4" />
           <span>Add Habit</span>
@@ -205,7 +209,7 @@ export function HabitsView() {
               key={d}
               type="button"
               onClick={() => setSelectedDate(d)}
-              className={`min-h-[54px] rounded-2xl flex flex-col items-center justify-center gap-0.5 transition ${
+              className={`tap-scale min-h-[54px] rounded-2xl flex flex-col items-center justify-center gap-0.5 transition ${
                 active
                   ? "bg-[var(--accent)] text-white"
                   : "hover:bg-[var(--bg-soft)] text-[var(--fg)]"
@@ -253,7 +257,7 @@ export function HabitsView() {
                     <button
                       type="button"
                       onClick={() => toggleHabit(h.id)}
-                      className="flex-1 min-h-[44px] flex items-center gap-3.5 text-left min-w-0"
+                      className="tap-scale flex-1 min-h-[44px] flex items-center gap-3.5 text-left min-w-0"
                     >
                       <span
                         className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 border-2 transition ${

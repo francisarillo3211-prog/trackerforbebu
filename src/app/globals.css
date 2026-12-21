@@ -75,6 +75,21 @@ body {
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
   border-radius: 1.25rem;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.2s ease,
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.tap-scale {
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    opacity 0.18s ease;
+}
+
+.tap-scale:active {
+  transform: scale(0.97);
 }
 
 .pb-safe {
@@ -87,11 +102,11 @@ body {
 
 @keyframes gentlePop {
   0% {
-    transform: scale(0.95);
+    transform: scale(0.84);
     opacity: 0.7;
   }
-  60% {
-    transform: scale(1.04);
+  55% {
+    transform: scale(1.1);
   }
   100% {
     transform: scale(1);
@@ -100,7 +115,7 @@ body {
 }
 
 .animate-pop {
-  animation: gentlePop 0.25s ease-out;
+  animation: gentlePop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 @keyframes viewEnter {
@@ -115,8 +130,20 @@ body {
 }
 
 .animate-view-enter {
-  animation: viewEnter 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: viewEnter 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
+
+/* Smooth staggered entrance for top-level cards */
+.animate-stagger > * {
+  animation: viewEnter 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.animate-stagger > *:nth-child(1) { animation-delay: 0ms; }
+.animate-stagger > *:nth-child(2) { animation-delay: 35ms; }
+.animate-stagger > *:nth-child(3) { animation-delay: 70ms; }
+.animate-stagger > *:nth-child(4) { animation-delay: 105ms; }
+.animate-stagger > *:nth-child(5) { animation-delay: 140ms; }
+.animate-stagger > *:nth-child(6) { animation-delay: 175ms; }
+.animate-stagger > *:nth-child(n+7) { animation-delay: 200ms; }
 
 @keyframes sheetUp {
   from {
@@ -130,7 +157,7 @@ body {
 }
 
 .animate-sheet-up {
-  animation: sheetUp 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: sheetUp 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes backdropFade {
@@ -146,11 +173,61 @@ body {
   animation: backdropFade 0.18s ease-out;
 }
 
+@keyframes softGlow {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(212, 140, 152, 0.22);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(212, 140, 152, 0);
+  }
+}
+
+.animate-soft-glow {
+  animation: softGlow 2.4s ease-in-out infinite;
+}
+
+@keyframes confettiBurst {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(0.6) rotate(0deg);
+  }
+  70% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--tx), var(--ty), 0) scale(1) rotate(var(--rot));
+  }
+}
+
+.animate-confetti {
+  animation: confettiBurst 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes bloomFloat {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.animate-bloom-float {
+  animation: bloomFloat 2.6s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-pop,
   .animate-view-enter,
+  .animate-stagger > *,
   .animate-sheet-up,
-  .animate-backdrop-fade {
+  .animate-backdrop-fade,
+  .animate-soft-glow,
+  .animate-confetti,
+  .animate-bloom-float,
+  .tap-scale,
+  .card-surface {
     animation: none !important;
     transition: none !important;
   }
