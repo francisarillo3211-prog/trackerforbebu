@@ -388,7 +388,7 @@ export async function saveLocalJournal(userId: string, data: Partial<LocalJourna
   const existing = data.id ? await localDb.journal_entries.get(data.id) : undefined;
   const record: LocalJournalEntry = {
     ...(existing || {}),
-    ...baseMeta(userId, existing),
+    ...baseMeta(userId, existing || (data.id ? { id: data.id } : undefined)),
     date: data.date ?? existing?.date ?? todayISO(),
     title: data.title ?? existing?.title ?? "",
     content: data.content ?? existing?.content ?? "",

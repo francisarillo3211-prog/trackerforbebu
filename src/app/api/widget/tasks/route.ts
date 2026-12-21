@@ -228,27 +228,22 @@ export async function GET(req: NextRequest) {
     const num = doneHabitCount + doneRoutineCount + doneTodayTasks.length;
     const dailyProgressPct = denom > 0 ? Math.round((num / denom) * 100) : 0;
 
-    // Build widget task list: prioritize overdue + due today + daily recurring, then fill with upcoming active tasks
-    const primaryTasks: RawTask[] = [];
+    // Build widget task list: ONLY uncompleted tasks that are due today or overdue
+    const dueOnlyTasks: RawTask[] = [];
     for (const t of tasks) {
       const isCompleted = Number(t.completed || 0) === 1;
-      const isDueToday = t.due_date === today;
-      const isDailyForToday = t.recurring === "daily" && (!t.due_date || t.due_date <= today);
-      const isOverdue = !isCompleted && Boolean(t.due_date) && (t.due_date as string) < today;
-      const completedToday = isCompleted && String(t.completed_at || "").startsWith(today);
+      if (isCompleted) continue;
 
-      if (isDueToday || isDailyForToday || isOverdue || completedToday) {
-        primaryTasks.push(t);
+      const isDueToday = t.due_date === today;
+      const isDailyDue = t.recurring === "daily" && (!t.due_date || t.due_date <= today);
+      const isOverdue = Boolean(t.due_date) && (t.due_date as string) < today;
+
+      if (isDueToday || isDailyDue || isOverdue) {
+        dueOnlyTasks.push(t);
       }
     }
 
-    // If the user has no tasks specifically dated today, surface their active tasks so the widget is still useful
-    const displaySource =
-      primaryTasks.length > 0
-        ? primaryTasks
-        : activeTasks.slice(0, 12);
-
-    const sortedTasks = [...displaySource]
+    const sortedTasks = [...dueOnlyTasks]
       .sort((a, b) => {
         const aDone = Number(a.completed || 0);
         const bDone = Number(b.completed || 0);

@@ -6,6 +6,7 @@ import { useApp } from "../AppContext";
 import { ConfirmSheet } from "../ui/ConfirmSheet";
 import { EmptyState } from "../ui/EmptyState";
 import { todayISO } from "@/lib/dates";
+import { generateId } from "@/lib/ids";
 import { deleteLocalJournal, getLocalJournal, saveLocalJournal } from "@/lib/offlineStore";
 
 interface JournalEntry {
@@ -54,6 +55,7 @@ export function JournalView() {
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
   const [deleteTarget, setDeleteTarget] = useState<JournalEntry | null>(null);
   const autoSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const editingEntryRef = useRef<JournalEntry | null>(null);
 
   const load = useCallback(async () => {
     if (!user?.id) return;
@@ -71,8 +73,8 @@ export function JournalView() {
   }, [load, dataRevision]);
 
   const startNew = () => {
-    setEditingEntry({
-      id: "",
+    const fresh: JournalEntry = {
+      id: generateId(),
       date: todayISO(),
       title: "",
       content: "",
@@ -83,13 +85,17 @@ export function JournalView() {
       little_things: "",
       photos: [],
       updated_at: new Date().toISOString(),
-    });
+    };
+    editingEntryRef.current = fresh;
+    setEditingEntry(fresh);
     setSaveState("idle");
     setIsWriting(true);
   };
 
   const openEntry = (entry: JournalEntry) => {
-    setEditingEntry({ ...entry });
+    const copy = { ...entry };
+    editingEntryRef.current = copy;
+    setEditingEntry(copy);
     setSaveState("idle");
     setIsWriting(true);
   };
@@ -125,9 +131,10 @@ export function JournalView() {
     setEditingEntry((prev) => {
       if (!prev) return prev;
       const next = { ...prev, ...patch };
+      editingEntryRef.current = next;
       if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
       autoSaveTimer.current = setTimeout(() => {
-        persistEntry(next);
+        void persistEntry(next);
       }, 800);
       return next;
     });
@@ -160,7 +167,8 @@ export function JournalView() {
             type="button"
             onClick={async () => {
               if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
-              await persistEntry(editingEntry);
+              const latest = editingEntryRef.current || editingEntry;
+              if (latest) await persistEntry(latest);
               setIsWriting(false);
             }}
             className="min-h-[44px] px-2 flex items-center gap-1 text-sm font-medium text-[var(--fg)]"

@@ -75,8 +75,12 @@ export async function resolveSyncConflicts(
     const localTime = new Date(local.updatedAt).getTime();
     const remoteTime = new Date(remote.updatedAt).getTime();
 
-    if (collection === "journal_entries" && remoteTime !== localTime) {
-      // Preserve conflicting remote journal version as a recoverable conflict copy
+    if (
+      collection === "journal_entries" &&
+      remoteTime > localTime &&
+      (remote.version || 1) > (local.version || 1)
+    ) {
+      // Only create a conflict copy when the cloud genuinely has a newer edit from another device
       const conflictId = `${remote.id}-conflict-${Date.now()}`;
       await table.put({
         ...remote,
