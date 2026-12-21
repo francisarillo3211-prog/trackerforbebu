@@ -65,7 +65,7 @@ export function FinanceView() {
   // Savings goal form
   const [sgTitle, setSgTitle] = useState("");
   const [sgTarget, setSgTarget] = useState("");
-  const [sgCurrent, setSgCurrent] = useState("0");
+  const [sgCurrent, setSgCurrent] = useState("");
 
   // Budget form
   const [bCategory, setBCategory] = useState("Food");
@@ -151,6 +151,7 @@ export function FinanceView() {
     notify("Savings goal added");
     setSgTitle("");
     setSgTarget("");
+    setSgCurrent("");
     setGoalOpen(false);
     requestSync();
     void load();

@@ -82,8 +82,8 @@ export function SettingsView() {
   const [name, setName] = useState(user?.name || "");
   const [affirmation, setAffirmation] = useState(user?.daily_affirmation || "");
   const [reminder, setReminder] = useState(user?.little_reminder || "");
-  const [waterGoal, setWaterGoal] = useState(user?.water_goal_ml || 2000);
-  const [sleepGoal, setSleepGoal] = useState(user?.sleep_goal_hours || 8);
+  const [waterGoal, setWaterGoal] = useState(String(user?.water_goal_ml || 2000));
+  const [sleepGoal, setSleepGoal] = useState(String(user?.sleep_goal_hours || 8));
   const [emailReminders, setEmailReminders] = useState(Boolean(user?.email_reminders_enabled));
   const [reminderTime, setReminderTime] = useState(user?.reminder_time || "08:30");
   const [sendingTestEmail, setSendingTestEmail] = useState(false);
@@ -223,11 +223,13 @@ export function SettingsView() {
       notify("Please enter your name", "error");
       return;
     }
-    if (waterGoal < 500 || waterGoal > 6000) {
+    const parsedWater = Number(waterGoal);
+    const parsedSleep = Number(sleepGoal);
+    if (!Number.isFinite(parsedWater) || parsedWater < 500 || parsedWater > 6000) {
       notify("Water goal should be between 500 and 6000 ml", "error");
       return;
     }
-    if (sleepGoal < 4 || sleepGoal > 14) {
+    if (!Number.isFinite(parsedSleep) || parsedSleep < 4 || parsedSleep > 14) {
       notify("Sleep goal should be between 4 and 14 hours", "error");
       return;
     }
@@ -237,8 +239,8 @@ export function SettingsView() {
         name: name.trim(),
         daily_affirmation: affirmation,
         little_reminder: reminder,
-        water_goal_ml: waterGoal,
-        sleep_goal_hours: sleepGoal,
+        water_goal_ml: parsedWater,
+        sleep_goal_hours: parsedSleep,
         email_reminders_enabled: emailReminders ? 1 : 0,
         reminder_time: reminderTime,
       });
@@ -768,8 +770,10 @@ export function SettingsView() {
             <label className="block text-xs font-medium text-[var(--fg-muted)] mb-1">Water Goal (ml)</label>
             <input
               type="number"
+              inputMode="numeric"
+              placeholder="2000"
               value={waterGoal}
-              onChange={(e) => setWaterGoal(Number(e.target.value))}
+              onChange={(e) => setWaterGoal(e.target.value)}
               className="w-full min-h-[44px] px-3 rounded-2xl border border-[var(--border)] bg-[var(--bg)] text-sm"
             />
           </div>
@@ -777,9 +781,11 @@ export function SettingsView() {
             <label className="block text-xs font-medium text-[var(--fg-muted)] mb-1">Sleep Goal (hrs)</label>
             <input
               type="number"
+              inputMode="decimal"
               step="0.5"
+              placeholder="8"
               value={sleepGoal}
-              onChange={(e) => setSleepGoal(Number(e.target.value))}
+              onChange={(e) => setSleepGoal(e.target.value)}
               className="w-full min-h-[44px] px-3 rounded-2xl border border-[var(--border)] bg-[var(--bg)] text-sm"
             />
           </div>

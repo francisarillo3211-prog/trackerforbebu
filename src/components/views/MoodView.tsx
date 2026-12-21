@@ -48,6 +48,11 @@ export function MoodView() {
       setIntensity(match.intensity);
       setNotes(match.notes || "");
       setReflection(match.reflection || "");
+    } else {
+      setSelectedMood("Calm");
+      setIntensity(3);
+      setNotes("");
+      setReflection("");
     }
   }, [user, date]);
 

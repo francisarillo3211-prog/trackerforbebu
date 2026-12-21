@@ -67,6 +67,9 @@ export function InsightsView() {
   const [refWins, setRefWins] = useState("");
   const [refGratitude, setRefGratitude] = useState("");
   const [refNext, setRefNext] = useState("");
+  const [savedReflections, setSavedReflections] = useState<
+    { period_type: string; period_key: string; wins: string; gratitude: string; next_focus: string }[]
+  >([]);
 
   const load = useCallback(async () => {
     if (!user?.id) return;
@@ -76,12 +79,31 @@ export function InsightsView() {
     ]);
     setData(ins as unknown as InsightsData);
     setLetters(letData.letters as unknown as Letter[]);
+    setSavedReflections(
+      letData.reflections as unknown as {
+        period_type: string;
+        period_key: string;
+        wins: string;
+        gratitude: string;
+        next_focus: string;
+      }[]
+    );
   }, [user]);
 
   useEffect(() => {
     const id = setTimeout(() => { void load(); }, 0);
     return () => clearTimeout(id);
   }, [load, dataRevision]);
+
+  useEffect(() => {
+    const match = savedReflections.find((r) => r.period_type === refType);
+    const id = setTimeout(() => {
+      setRefWins(match?.wins || "");
+      setRefGratitude(match?.gratitude || "");
+      setRefNext(match?.next_focus || "");
+    }, 0);
+    return () => clearTimeout(id);
+  }, [refType, savedReflections]);
 
   const saveLetter = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -121,6 +143,7 @@ export function InsightsView() {
     });
     notify(`${refType === "weekly" ? "Weekly" : "Monthly"} reflection saved`);
     requestSync();
+    void load();
   };
 
   const today = todayISO();

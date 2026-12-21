@@ -18,7 +18,7 @@ import {
   softDeleteLocalRecord,
   SyncMeta,
 } from "./localDb";
-import { getLastNDays, isHabitScheduledForDate, todayISO } from "./dates";
+import { formatDateISO, getLastNDays, isHabitScheduledForDate, todayISO } from "./dates";
 import { generateId } from "./ids";
 import { computeHabitStreaks } from "./streaks";
 
@@ -235,7 +235,7 @@ export async function saveLocalTask(userId: string, data: Partial<LocalTask> & {
     if (record.recurring === "daily") dt.setDate(dt.getDate() + 1);
     else if (record.recurring === "weekly") dt.setDate(dt.getDate() + 7);
     else if (record.recurring === "monthly") dt.setMonth(dt.getMonth() + 1);
-    const nextDate = dt.toISOString().slice(0, 10);
+    const nextDate = formatDateISO(dt);
 
     await saveLocalRecord("tasks", {
       ...baseMeta(userId),
@@ -656,9 +656,17 @@ export async function getLocalInsightsData(userId: string) {
     if (h.longestStreak > longestStreak) longestStreak = h.longestStreak;
   }
 
-  const last30Set = new Set(last30);
-  const logsLast30 = habitLogs.filter((l) => last30Set.has(l.date)).length;
-  const possibleLast30 = habits.length * 30;
+  let logsLast30 = 0;
+  let possibleLast30 = 0;
+  const monthlyConsistency = last30.map((d) => {
+    const scheduled = habits.filter((h) => isHabitScheduledForDate(h, d));
+    const scheduledIds = new Set(scheduled.map((h) => h.id));
+    const count = habitLogs.filter((l) => l.date === d && scheduledIds.has(l.habit_id)).length;
+    logsLast30 += count;
+    possibleLast30 += scheduled.length;
+    const pct = scheduled.length > 0 ? Math.round((count / scheduled.length) * 100) : 0;
+    return { date: d, pct, count };
+  });
   const habitCompletionRate =
     possibleLast30 > 0 ? Math.round((logsLast30 / possibleLast30) * 100) : 0;
 
@@ -674,12 +682,6 @@ export async function getLocalInsightsData(userId: string) {
       habitsDone,
       tasksDone,
     };
-  });
-
-  const monthlyConsistency = last30.map((d) => {
-    const count = habitLogs.filter((l) => l.date === d).length;
-    const pct = habits.length > 0 ? Math.round((count / habits.length) * 100) : 0;
-    return { date: d, pct, count };
   });
 
   const moodCounts: Record<string, number> = {};

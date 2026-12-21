@@ -5,7 +5,7 @@ import { CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, Plus, Trash2 } f
 import { useApp } from "../AppContext";
 import { BottomSheet } from "../ui/BottomSheet";
 import { ConfirmSheet } from "../ui/ConfirmSheet";
-import { formatDateISO, todayISO } from "@/lib/dates";
+import { formatDateISO, isHabitScheduledForDate, todayISO } from "@/lib/dates";
 import {
   deleteLocalEvent,
   getLocalEvents,
@@ -59,7 +59,7 @@ export function CalendarView() {
     setTasks(tks as unknown as TaskDue[]);
     setHabitReminders(
       hbs
-        .filter((h) => h.reminder_time)
+        .filter((h) => h.reminder_time && isHabitScheduledForDate(h, selectedDate))
         .map((h) => ({ id: h.id, title: h.title, reminder_time: h.reminder_time }))
     );
   }, [user, selectedDate]);
