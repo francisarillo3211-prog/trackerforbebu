@@ -33,6 +33,9 @@ const SELF_CARE_OPTIONS = [
 export function WellnessView() {
   const { user, requestSync, dataRevision, notify } = useApp();
   const [date, setDate] = useState(todayISO());
+  const [sleepInput, setSleepInput] = useState("");
+  const [exerciseMinInput, setExerciseMinInput] = useState("");
+  const [stepsInput, setStepsInput] = useState("");
   const [log, setLog] = useState<WellnessLog>({
     date: todayISO(),
     water_ml: 0,
@@ -51,7 +54,13 @@ export function WellnessView() {
   const load = useCallback(async () => {
     if (!user?.id) return;
     const d = await getLocalWellness(user.id, date);
-    if (d.log) setLog(d.log as unknown as WellnessLog);
+    if (d.log) {
+      const nextLog = d.log as unknown as WellnessLog;
+      setLog(nextLog);
+      setSleepInput(nextLog.sleep_hours > 0 ? String(nextLog.sleep_hours) : "");
+      setExerciseMinInput(nextLog.exercise_minutes > 0 ? String(nextLog.exercise_minutes) : "");
+      setStepsInput(nextLog.movement_steps > 0 ? String(nextLog.movement_steps) : "");
+    }
   }, [user, date]);
 
   useEffect(() => {
@@ -164,12 +173,28 @@ export function WellnessView() {
               <label className="block text-[11px] text-[var(--fg-muted)] mb-1">Hours Slept</label>
               <input
                 type="number"
+                inputMode="decimal"
                 step="0.5"
                 min={0}
                 max={24}
-                value={log.sleep_hours}
-                onChange={(e) => setLog({ ...log, sleep_hours: Number(e.target.value) })}
-                onBlur={() => savePatch({ sleep_hours: log.sleep_hours }, "Sleep saved")}
+                placeholder="0"
+                value={sleepInput}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSleepInput(val);
+                  const parsed = val === "" ? 0 : Math.min(24, Math.max(0, Number(val)));
+                  if (!Number.isNaN(parsed)) {
+                    setLog((prev) => ({ ...prev, sleep_hours: parsed }));
+                  }
+                }}
+                onBlur={() => {
+                  const parsed =
+                    sleepInput.trim() === ""
+                      ? 0
+                      : Math.min(24, Math.max(0, Number(sleepInput) || 0));
+                  setSleepInput(parsed > 0 ? String(parsed) : "");
+                  void savePatch({ sleep_hours: parsed }, "Sleep saved");
+                }}
                 className="w-full min-h-[44px] px-3 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm"
               />
             </div>
@@ -263,10 +288,24 @@ export function WellnessView() {
               <label className="block text-[11px] text-[var(--fg-muted)] mb-1">Minutes</label>
               <input
                 type="number"
+                inputMode="numeric"
                 min={0}
-                value={log.exercise_minutes}
-                onChange={(e) => setLog({ ...log, exercise_minutes: Number(e.target.value) })}
-                onBlur={() => savePatch({ exercise_minutes: log.exercise_minutes }, "Movement saved")}
+                placeholder="0"
+                value={exerciseMinInput}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setExerciseMinInput(val);
+                  const parsed = val === "" ? 0 : Math.max(0, Number(val));
+                  if (!Number.isNaN(parsed)) {
+                    setLog((prev) => ({ ...prev, exercise_minutes: parsed }));
+                  }
+                }}
+                onBlur={() => {
+                  const parsed =
+                    exerciseMinInput.trim() === "" ? 0 : Math.max(0, Number(exerciseMinInput) || 0);
+                  setExerciseMinInput(parsed > 0 ? String(parsed) : "");
+                  void savePatch({ exercise_minutes: parsed }, "Movement saved");
+                }}
                 className="w-full min-h-[44px] px-3 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm"
               />
             </div>
@@ -274,10 +313,24 @@ export function WellnessView() {
               <label className="block text-[11px] text-[var(--fg-muted)] mb-1">Steps</label>
               <input
                 type="number"
+                inputMode="numeric"
                 min={0}
-                value={log.movement_steps}
-                onChange={(e) => setLog({ ...log, movement_steps: Number(e.target.value) })}
-                onBlur={() => savePatch({ movement_steps: log.movement_steps }, "Steps saved")}
+                placeholder="0"
+                value={stepsInput}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setStepsInput(val);
+                  const parsed = val === "" ? 0 : Math.max(0, Number(val));
+                  if (!Number.isNaN(parsed)) {
+                    setLog((prev) => ({ ...prev, movement_steps: parsed }));
+                  }
+                }}
+                onBlur={() => {
+                  const parsed =
+                    stepsInput.trim() === "" ? 0 : Math.max(0, Number(stepsInput) || 0);
+                  setStepsInput(parsed > 0 ? String(parsed) : "");
+                  void savePatch({ movement_steps: parsed }, "Steps saved");
+                }}
                 className="w-full min-h-[44px] px-3 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm"
               />
             </div>

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { addDaysISO, todayISO } from "@/lib/dates";
+import { addDaysISO, isHabitScheduledForDate, todayISO } from "@/lib/dates";
 import { getDb } from "@/lib/db";
 import { connectMongo, isMongoConfigured, MongoModels } from "@/lib/mongo";
 
@@ -21,6 +21,8 @@ interface RawTask {
 
 interface RawHabit {
   id: string;
+  schedule_type?: string;
+  schedule_days?: number[];
   deletedAt?: string | null;
 }
 
@@ -219,12 +221,13 @@ export async function GET(req: NextRequest) {
       (t) => Number(t.completed || 0) === 1 && String(t.completed_at || "").startsWith(today)
     ).length;
 
+    const todayHabits = habits.filter((h) => isHabitScheduledForDate(h, today));
     const doneHabitIds = new Set(habitCompletions.map((c) => c.habit_id));
-    const doneHabitCount = habits.filter((h) => doneHabitIds.has(h.id)).length;
+    const doneHabitCount = todayHabits.filter((h) => doneHabitIds.has(h.id)).length;
     const doneRoutineIds = new Set(routineCompletions.map((c) => c.routine_id));
     const doneRoutineCount = routines.filter((r) => doneRoutineIds.has(r.id)).length;
 
-    const denom = habits.length + routines.length + dueTodayTasks.length;
+    const denom = todayHabits.length + routines.length + dueTodayTasks.length;
     const num = doneHabitCount + doneRoutineCount + doneTodayTasks.length;
     const dailyProgressPct = denom > 0 ? Math.round((num / denom) * 100) : 0;
 
@@ -299,7 +302,7 @@ export async function GET(req: NextRequest) {
           activeTotal: activeTasks.length,
           completedTodayCount,
           habitsDone: doneHabitCount,
-          habitsTotal: habits.length,
+          habitsTotal: todayHabits.length,
           routinesDone: doneRoutineCount,
           routinesTotal: routines.length,
         },

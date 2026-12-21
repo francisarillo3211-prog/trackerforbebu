@@ -6,7 +6,7 @@ import { useApp } from "../AppContext";
 import { BottomSheet } from "../ui/BottomSheet";
 import { ConfirmSheet } from "../ui/ConfirmSheet";
 import { EmptyState } from "../ui/EmptyState";
-import { getLastNDays, todayISO } from "@/lib/dates";
+import { getLastNDays, isHabitScheduledForDate, todayISO } from "@/lib/dates";
 import {
   deleteLocalHabit,
   getLocalHabits,
@@ -156,8 +156,24 @@ export function HabitsView() {
     void load();
   };
 
-  const completedCount = habits.filter((h) => h.completedToday).length;
-  const pct = habits.length > 0 ? Math.round((completedCount / habits.length) * 100) : 0;
+  const DAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const scheduledHabits = habits.filter((h) => isHabitScheduledForDate(h, selectedDate));
+  const offDayHabits = habits.filter((h) => !isHabitScheduledForDate(h, selectedDate));
+  const completedCount = scheduledHabits.filter((h) => h.completedToday).length;
+  const pct =
+    scheduledHabits.length > 0 ? Math.round((completedCount / scheduledHabits.length) * 100) : 0;
+
+  const formatScheduleLabel = (h: HabitItem) => {
+    if (h.schedule_type === "daily") return "daily";
+    if (Array.isArray(h.schedule_days) && h.schedule_days.length > 0) {
+      return [...h.schedule_days]
+        .sort((a, b) => a - b)
+        .map((d) => DAY_SHORT[d])
+        .filter(Boolean)
+        .join(", ");
+    }
+    return h.schedule_type;
+  };
 
   return (
     <div className="space-y-4">
@@ -165,7 +181,7 @@ export function HabitsView() {
         <div>
           <h1 className="font-editorial text-2xl sm:text-3xl font-semibold">My Habits</h1>
           <p className="text-xs text-[var(--fg-muted)]">
-            {completedCount} of {habits.length} completed ({pct}%)
+            {completedCount} of {scheduledHabits.length} scheduled completed ({pct}%)
           </p>
         </div>
         <button
@@ -218,85 +234,141 @@ export function HabitsView() {
         />
       ) : (
         <div className="space-y-3">
-          {habits.map((h) => {
-            const doneSet = new Set(h.completedDates);
-            const missedLast7 = weekDays.filter((d) => d < todayISO() && !doneSet.has(d)).length;
-            return (
-              <div key={h.id} className="card-surface p-4 space-y-3">
-                <div className="flex items-center justify-between gap-3">
-                  <button
-                    type="button"
-                    onClick={() => toggleHabit(h.id)}
-                    className="flex-1 min-h-[44px] flex items-center gap-3.5 text-left min-w-0"
-                  >
-                    <span
-                      className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 border-2 transition ${
-                        h.completedToday
-                          ? "bg-[var(--accent)] border-[var(--accent)] text-white animate-pop"
-                          : "border-[var(--fg-muted)]/40"
-                      }`}
+          {scheduledHabits.length === 0 ? (
+            <div className="card-surface p-5 text-center space-y-1">
+              <p className="text-sm font-semibold">No habits scheduled for this day</p>
+              <p className="text-xs text-[var(--fg-muted)]">
+                Enjoy your lighter day, or add a habit below.
+              </p>
+            </div>
+          ) : (
+            scheduledHabits.map((h) => {
+              const doneSet = new Set(h.completedDates);
+              const missedLast7 = weekDays.filter(
+                (d) => d < todayISO() && isHabitScheduledForDate(h, d) && !doneSet.has(d)
+              ).length;
+              return (
+                <div key={h.id} className="card-surface p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <button
+                      type="button"
+                      onClick={() => toggleHabit(h.id)}
+                      className="flex-1 min-h-[44px] flex items-center gap-3.5 text-left min-w-0"
                     >
-                      {h.completedToday && <Check className="w-4 h-4" />}
-                    </span>
-                    <div className="min-w-0">
-                      <p
-                        className={`text-base font-semibold truncate ${
-                          h.completedToday ? "line-through text-[var(--fg-muted)]" : ""
+                      <span
+                        className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 border-2 transition ${
+                          h.completedToday
+                            ? "bg-[var(--accent)] border-[var(--accent)] text-white animate-pop"
+                            : "border-[var(--fg-muted)]/40"
                         }`}
                       >
-                        {h.title}
-                      </p>
-                      <p className="text-xs text-[var(--fg-muted)]">
-                        {h.category} · {h.schedule_type}
-                        {h.reminder_time ? ` · ${h.reminder_time}` : ""}
+                        {h.completedToday && <Check className="w-4 h-4" />}
+                      </span>
+                      <div className="min-w-0">
+                        <p
+                          className={`text-base font-semibold truncate ${
+                            h.completedToday ? "line-through text-[var(--fg-muted)]" : ""
+                          }`}
+                        >
+                          {h.title}
+                        </p>
+                        <p className="text-xs text-[var(--fg-muted)]">
+                          {h.category} · {formatScheduleLabel(h)}
+                          {h.reminder_time ? ` · ${h.reminder_time}` : ""}
+                        </p>
+                      </div>
+                    </button>
+
+                    <div className="flex items-center gap-1 shrink-0">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] text-xs font-semibold">
+                        <Flame className="w-3.5 h-3.5" />
+                        {h.currentStreak}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => openEdit(h)}
+                        aria-label={`Edit ${h.title}`}
+                        className="min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center text-[var(--fg-muted)] hover:bg-[var(--bg-soft)]"
+                      >
+                        <Edit3 className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget(h)}
+                        aria-label={`Delete ${h.title}`}
+                        className="min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center text-[var(--fg-muted)] hover:text-rose-500 hover:bg-[var(--bg-soft)]"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* 14-day mini completion strip + stats */}
+                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-[var(--border)]/60">
+                    <div className="flex items-center gap-1 overflow-hidden">
+                      {last14.map((d) => (
+                        <span
+                          key={d}
+                          title={d}
+                          className={`w-2.5 h-2.5 rounded-sm ${
+                            doneSet.has(d)
+                              ? "bg-[var(--accent)]"
+                              : isHabitScheduledForDate(h, d)
+                              ? "bg-[var(--bg-soft)]"
+                              : "bg-[var(--bg-soft)]/40"
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <p className="text-[11px] text-[var(--fg-muted)] shrink-0">
+                      Best: {h.longestStreak}d · Missed (7d): {missedLast7}
+                    </p>
+                  </div>
+                </div>
+              );
+            })
+          )}
+
+          {offDayHabits.length > 0 && (
+            <details className="card-surface p-3.5">
+              <summary className="text-xs font-medium text-[var(--fg-muted)] cursor-pointer select-none">
+                Not scheduled for this day ({offDayHabits.length})
+              </summary>
+              <div className="mt-3 space-y-2">
+                {offDayHabits.map((h) => (
+                  <div
+                    key={h.id}
+                    className="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-[var(--bg)] border border-[var(--border)]/60"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium truncate text-[var(--fg-muted)]">{h.title}</p>
+                      <p className="text-[11px] text-[var(--fg-muted)]">
+                        {h.category} · {formatScheduleLabel(h)}
                       </p>
                     </div>
-                  </button>
-
-                  <div className="flex items-center gap-1 shrink-0">
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] text-xs font-semibold">
-                      <Flame className="w-3.5 h-3.5" />
-                      {h.currentStreak}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => openEdit(h)}
-                      aria-label={`Edit ${h.title}`}
-                      className="min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center text-[var(--fg-muted)] hover:bg-[var(--bg-soft)]"
-                    >
-                      <Edit3 className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDeleteTarget(h)}
-                      aria-label={`Delete ${h.title}`}
-                      className="min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center text-[var(--fg-muted)] hover:text-rose-500 hover:bg-[var(--bg-soft)]"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => openEdit(h)}
+                        aria-label={`Edit ${h.title}`}
+                        className="min-w-[36px] min-h-[36px] rounded-xl flex items-center justify-center text-[var(--fg-muted)] hover:bg-[var(--bg-soft)]"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget(h)}
+                        aria-label={`Delete ${h.title}`}
+                        className="min-w-[36px] min-h-[36px] rounded-xl flex items-center justify-center text-[var(--fg-muted)] hover:text-rose-500 hover:bg-[var(--bg-soft)]"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
-                </div>
-
-                {/* 14-day mini completion strip + stats */}
-                <div className="flex items-center justify-between gap-2 pt-1 border-t border-[var(--border)]/60">
-                  <div className="flex items-center gap-1 overflow-hidden">
-                    {last14.map((d) => (
-                      <span
-                        key={d}
-                        title={d}
-                        className={`w-2.5 h-2.5 rounded-sm ${
-                          doneSet.has(d) ? "bg-[var(--accent)]" : "bg-[var(--bg-soft)]"
-                        }`}
-                      />
-                    ))}
-                  </div>
-                  <p className="text-[11px] text-[var(--fg-muted)] shrink-0">
-                    Best: {h.longestStreak}d · Missed (7d): {missedLast7}
-                  </p>
-                </div>
+                ))}
               </div>
-            );
-          })}
+            </details>
+          )}
         </div>
       )}
 

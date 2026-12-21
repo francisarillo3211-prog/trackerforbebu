@@ -18,7 +18,7 @@ import {
   softDeleteLocalRecord,
   SyncMeta,
 } from "./localDb";
-import { getLastNDays, todayISO } from "./dates";
+import { getLastNDays, isHabitScheduledForDate, todayISO } from "./dates";
 import { generateId } from "./ids";
 import { computeHabitStreaks } from "./streaks";
 
@@ -589,22 +589,26 @@ export async function getLocalDashboardData(userId: string) {
   const dueTodayTasks = tasks.filter((t) => t.due_date === today);
   const doneTodayTasks = dueTodayTasks.filter((t) => t.completed === 1);
 
-  const doneHabitCount = habits.filter((h) => h.completedToday).length;
+  const todayHabits = habits.filter((h) => isHabitScheduledForDate(h, today));
+  const doneHabitCount = todayHabits.filter((h) => h.completedToday).length;
   const doneRoutineCount = routines.filter((r) => r.completedToday).length;
 
-  const denom = habits.length + routines.length + dueTodayTasks.length;
+  const denom = todayHabits.length + routines.length + dueTodayTasks.length;
   const num = doneHabitCount + doneRoutineCount + doneTodayTasks.length;
   const dailyProgressPct = denom > 0 ? Math.round((num / denom) * 100) : 0;
 
   const weeklyOverview = last7.map((d) => {
-    const doneCount = habitLogs.filter((l) => l.date === d).length;
-    const pct = habits.length > 0 ? Math.round((doneCount / habits.length) * 100) : 0;
+    const scheduledForDay = habits.filter((h) => isHabitScheduledForDate(h, d));
+    const scheduledIds = new Set(scheduledForDay.map((h) => h.id));
+    const doneCount = habitLogs.filter((l) => l.date === d && scheduledIds.has(l.habit_id)).length;
+    const pct =
+      scheduledForDay.length > 0 ? Math.round((doneCount / scheduledForDay.length) * 100) : 0;
     const dt = new Date(`${d}T12:00:00`);
     return {
       date: d,
       label: dt.toLocaleDateString("en-US", { weekday: "short" }),
       completed: doneCount,
-      total: habits.length,
+      total: scheduledForDay.length,
       pct,
     };
   });
@@ -612,7 +616,7 @@ export async function getLocalDashboardData(userId: string) {
   return {
     today,
     dailyProgressPct,
-    habits,
+    habits: todayHabits,
     activeTasks: activeTasks.slice(0, 6),
     totalActiveTasks: activeTasks.length,
     completedTasksTodayCount: completedTasksToday.length,

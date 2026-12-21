@@ -27,6 +27,16 @@ export function getLastNDays(n: number, endDate = todayISO()): string[] {
   return days;
 }
 
+export function isHabitScheduledForDate(
+  habit: { schedule_type?: string; schedule_days?: number[] },
+  isoDate: string
+): boolean {
+  if (!habit.schedule_type || habit.schedule_type === "daily") return true;
+  if (!Array.isArray(habit.schedule_days) || habit.schedule_days.length === 0) return true;
+  const dow = new Date(`${isoDate}T12:00:00`).getDay();
+  return habit.schedule_days.includes(dow);
+}
+
 export function getGreeting(): string {
   const h = new Date().getHours();
   if (h < 12) return "Good morning";
