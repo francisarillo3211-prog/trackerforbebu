@@ -221,12 +221,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </main>
       </div>
 
-      {/* Mobile Fixed Bottom Navigation (5 primary sections) */}
+      {/* Mobile Floating Glass Bottom Navigation (5 primary sections) */}
       <nav
         aria-label="Mobile Navigation"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[var(--bg-elevated)]/95 backdrop-blur-md border-t border-[var(--border)] pb-safe"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 px-3 pb-safe pointer-events-none"
       >
-        <div className="grid grid-cols-5 max-w-lg mx-auto px-1 pt-1">
+        <div className="pointer-events-auto grid grid-cols-5 max-w-md mx-auto px-1.5 py-1.5 rounded-[26px] bg-[var(--bg-elevated)]/92 backdrop-blur-xl border border-[var(--border)] shadow-[0_8px_30px_-6px_rgba(45,36,38,0.14)]">
           {[
             { id: "home" as NavSection, label: "Home", icon: Home, active: activeSection === "home" },
             { id: "habits" as NavSection, label: "Habits", icon: CheckCircle2, active: activeSection === "habits" },
@@ -240,18 +240,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 key={tab.id}
                 type="button"
                 onClick={() => go(tab.id)}
-                className={`tap-scale min-h-[52px] flex flex-col items-center justify-center gap-0.5 rounded-2xl transition ${
+                className={`tap-scale min-h-[50px] flex flex-col items-center justify-center gap-0.5 rounded-2xl transition-all duration-200 ${
                   tab.active ? "text-[var(--accent)]" : "text-[var(--fg-muted)]"
                 }`}
               >
                 <div
-                  className={`px-3 py-1 rounded-full transition ${
-                    tab.active ? "bg-[var(--accent-soft)]" : ""
+                  className={`px-3.5 py-1 rounded-full transition-all duration-200 ${
+                    tab.active ? "bg-[var(--accent-soft)] scale-105" : "scale-100"
                   }`}
                 >
-                  <Icon className="w-5 h-5" />
+                  <Icon className="w-[18px] h-[18px]" />
                 </div>
-                <span className="text-[10px] font-medium leading-none">{tab.label}</span>
+                <span
+                  className={`text-[10px] leading-none transition-all ${
+                    tab.active ? "font-semibold" : "font-medium"
+                  }`}
+                >
+                  {tab.label}
+                </span>
               </button>
             );
           })}

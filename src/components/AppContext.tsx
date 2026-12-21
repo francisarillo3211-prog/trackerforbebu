@@ -463,8 +463,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     >
       {children}
       {toast && (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[70] px-4 py-2.5 rounded-full shadow-lg text-xs font-medium bg-[var(--fg)] text-[var(--bg)] animate-pop max-w-[90vw] truncate">
-          {toast.msg}
+        <div className="fixed top-4 left-1/2 z-[70] px-4 py-2.5 rounded-full shadow-xl border border-white/10 text-xs font-medium bg-[var(--fg)]/95 backdrop-blur-md text-[var(--bg)] animate-toast-in max-w-[90vw] flex items-center gap-2">
+          <span
+            className={`w-2 h-2 rounded-full shrink-0 ${
+              toast.type === "error" ? "bg-rose-400" : "bg-emerald-400"
+            }`}
+          />
+          <span className="truncate">{toast.msg}</span>
         </div>
       )}
     </AppContext.Provider>

@@ -35,6 +35,7 @@ export function TasksView() {
   const [editing, setEditing] = useState<TaskItem | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<TaskItem | null>(null);
   const [burstKey, setBurstKey] = useState(0);
+  const [justCompletedId, setJustCompletedId] = useState<string | null>(null);
 
   const [title, setTitle] = useState("");
   const [notes, setNotes] = useState("");
@@ -106,7 +107,11 @@ export function TasksView() {
     if (!user?.id) return;
     const nextDone = t.completed ? 0 : 1;
     await saveLocalTask(user.id, { id: t.id, completed: nextDone });
-    if (nextDone === 1) setBurstKey((k) => k + 1);
+    if (nextDone === 1) {
+      setBurstKey((k) => k + 1);
+      setJustCompletedId(t.id);
+      setTimeout(() => setJustCompletedId((curr) => (curr === t.id ? null : curr)), 550);
+    }
     notify(t.completed ? "Marked active" : "Task completed");
     requestSync();
     void load();
@@ -216,7 +221,7 @@ export function TasksView() {
                 key={t.id}
                 className={`card-surface p-3.5 flex items-center justify-between gap-3 ${
                   overdue ? "border-rose-400/50" : ""
-                }`}
+                } ${justCompletedId === t.id ? "animate-row-complete border-[var(--accent)]/50" : ""}`}
               >
                 <button
                   type="button"

@@ -1,4 +1,4 @@
-const CACHE_NAME = "bloom-offline-v3";
+const CACHE_NAME = "bloom-offline-v4";
 const PRECACHE_ASSETS = [
   "/",
   "/offline.html",

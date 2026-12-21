@@ -49,6 +49,7 @@ export function HabitsView() {
   const [editing, setEditing] = useState<HabitItem | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<HabitItem | null>(null);
   const [burstKey, setBurstKey] = useState(0);
+  const [justCompletedId, setJustCompletedId] = useState<string | null>(null);
 
   // Form state
   const [title, setTitle] = useState("");
@@ -145,7 +146,11 @@ export function HabitsView() {
   const toggleHabit = async (habitId: string) => {
     if (!user?.id) return;
     const nowDone = await toggleLocalHabit(user.id, habitId, selectedDate);
-    if (nowDone) setBurstKey((k) => k + 1);
+    if (nowDone) {
+      setBurstKey((k) => k + 1);
+      setJustCompletedId(habitId);
+      setTimeout(() => setJustCompletedId((curr) => (curr === habitId ? null : curr)), 550);
+    }
     requestSync();
     void load();
   };
@@ -181,21 +186,31 @@ export function HabitsView() {
   return (
     <div className="space-y-4 animate-stagger">
       <CelebrationBurst burstKey={burstKey} intensity="small" />
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h1 className="font-editorial text-2xl sm:text-3xl font-semibold">My Habits</h1>
-          <p className="text-xs text-[var(--fg-muted)]">
-            {completedCount} of {scheduledHabits.length} scheduled completed ({pct}%)
-          </p>
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h1 className="font-editorial text-2xl sm:text-3xl font-semibold">My Habits</h1>
+            <p className="text-xs text-[var(--fg-muted)]">
+              {completedCount} of {scheduledHabits.length} scheduled completed ({pct}%)
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={openNew}
+            className="tap-scale min-h-[44px] px-4 rounded-2xl bg-[var(--accent)] text-white text-sm font-medium flex items-center gap-1.5 shadow-sm hover:opacity-90 transition"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add Habit</span>
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={openNew}
-          className="tap-scale min-h-[44px] px-4 rounded-2xl bg-[var(--accent)] text-white text-sm font-medium flex items-center gap-1.5 hover:opacity-90 transition"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Add Habit</span>
-        </button>
+        {scheduledHabits.length > 0 && (
+          <div className="w-full h-2 rounded-full bg-[var(--bg-soft)] overflow-hidden">
+            <div
+              className="h-full rounded-full bg-[var(--accent)] transition-all duration-500 ease-out"
+              style={{ width: `${pct}%` }}
+            />
+          </div>
+        )}
       </div>
 
       {/* Weekly Calendar Strip */}
@@ -252,7 +267,12 @@ export function HabitsView() {
                 (d) => d < todayISO() && isHabitScheduledForDate(h, d) && !doneSet.has(d)
               ).length;
               return (
-                <div key={h.id} className="card-surface p-4 space-y-3">
+                <div
+                  key={h.id}
+                  className={`card-surface p-4 space-y-3 ${
+                    justCompletedId === h.id ? "animate-row-complete border-[var(--accent)]/50" : ""
+                  }`}
+                >
                   <div className="flex items-center justify-between gap-3">
                     <button
                       type="button"
